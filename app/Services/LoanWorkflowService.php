@@ -20,9 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class LoanWorkflowService
 {
-    public function __construct(private readonly LoanCalculator $calculator)
-    {
-    }
+    public function __construct(private readonly LoanCalculator $calculator) {}
 
     /**
      * Creates a loan application with required documents, initial log, and queued risk evaluation.
@@ -203,6 +201,14 @@ class LoanWorkflowService
         ?User $actor = null,
         ?string $notes = null,
     ): ApplicationDocument {
+        $document->loadMissing('loanApplication');
+
+        if ($document->loanApplication && $document->loanApplication->status->isTerminal()) {
+            throw ValidationException::withMessages([
+                'status' => 'No se pueden modificar documentos de una solicitud en estado terminal.',
+            ]);
+        }
+
         $document->update([
             'status' => $status,
             'verified_by' => $status === DocumentStatus::PENDING ? null : $actor?->id,
