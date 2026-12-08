@@ -146,26 +146,26 @@
 
                     @if($application->scoring_breakdown)
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                            <div class="p-3 rounded-xl bg-slate-50">
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                                 <span class="text-slate-500 block">Base Modelo</span>
-                                <span class="font-bold text-slate-900">{{ $application->scoring_breakdown['base'] ?? 450 }} pts</span>
+                                <span class="font-extrabold text-slate-900 text-sm">{{ $application->scoring_breakdown['base'] ?? 450 }} pts</span>
                             </div>
-                            <div class="p-3 rounded-xl bg-slate-50">
-                                <span class="text-slate-500 block">DTI ({{ number_format(($application->scoring_breakdown['dti_ratio'] ?? 0) * 100, 1) }}%)</span>
-                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['dti_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['dti_factor'] ?? 0 }} pts</span>
-                            </div>
-                            <div class="p-3 rounded-xl bg-slate-50">
-                                <span class="text-slate-500 block">Historial Crediticio</span>
-                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['history_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['history_factor'] ?? 0 }} pts</span>
-                            </div>
-                            <div class="p-3 rounded-xl bg-slate-50">
-                                <span class="text-slate-500 block">Estabilidad Laboral</span>
-                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['employment_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['employment_factor'] ?? 0 }} pts</span>
-                            </div>
-                            <div class="p-3 rounded-xl bg-slate-50">
-                                <span class="text-slate-500 block">Cobertura de Cuota</span>
-                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['income_coverage_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['income_coverage_factor'] ?? 0 }} pts</span>
-                            </div>
+                            @php
+                                $factors = [
+                                    ['label' => 'DTI (' . number_format(($application->scoring_breakdown['dti_ratio'] ?? 0) * 100, 1) . '%)', 'val' => $application->scoring_breakdown['dti_factor'] ?? 0],
+                                    ['label' => 'Historial Crediticio', 'val' => $application->scoring_breakdown['history_factor'] ?? 0],
+                                    ['label' => 'Estabilidad Laboral', 'val' => $application->scoring_breakdown['employment_factor'] ?? 0],
+                                    ['label' => 'Cobertura de Cuota', 'val' => $application->scoring_breakdown['income_coverage_factor'] ?? 0],
+                                ];
+                            @endphp
+                            @foreach($factors as $factor)
+                                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                                    <span class="text-slate-500 block">{{ $factor['label'] }}</span>
+                                    <span class="font-extrabold text-sm {{ $factor['val'] >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                        {{ $factor['val'] >= 0 ? '+' : '' }}{{ $factor['val'] }} pts
+                                    </span>
+                                </div>
+                            @endforeach
                         </div>
                     @endif
                 @else
@@ -325,8 +325,8 @@
         </div>
 
         {{-- Audit Timeline --}}
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 h-fit">
-            <h2 class="text-base font-semibold text-slate-900 mb-4">Bitácora de Auditoría</h2>
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-6 h-fit lg:sticky lg:top-24 shadow-2xs">
+            <h2 class="text-base font-bold text-slate-900 mb-4">Bitácora de Auditoría</h2>
             <ol class="relative border-l border-slate-200 ml-2 space-y-5">
                 @foreach($application->workflowLogs as $log)
                     @php

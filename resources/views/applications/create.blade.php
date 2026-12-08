@@ -5,172 +5,206 @@
 @section('content')
     <div class="mb-6 flex items-center justify-between">
         <div>
-            <a href="{{ route('tenant.dashboard', $tenant) }}" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
-                ← Volver al tablero de {{ $tenant->name }}
+            <a href="{{ route('tenant.dashboard', $tenant) }}" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+                <span>←</span>
+                <span>Volver al tablero de {{ $tenant->name }}</span>
             </a>
-            <h1 class="text-2xl font-bold text-slate-900 mt-1">Nueva Solicitud de Microcrédito</h1>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-1">Nueva Solicitud de Microcrédito</h1>
+            <p class="text-sm text-slate-600 mt-0.5">Completa los datos del solicitante y las condiciones financieras para iniciar la evaluación.</p>
         </div>
     </div>
 
-    <form method="POST" action="{{ route('tenant.applications.store', $tenant) }}" class="space-y-6 max-w-4xl">
+    <form method="POST" action="{{ route('tenant.applications.store', $tenant) }}" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         @csrf
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <h2 class="text-base font-semibold text-slate-900">1. Datos del Solicitante</h2>
-                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="applicant_mode" value="existing" class="sr-only peer"
-                               {{ old('applicant_mode', 'existing') === 'existing' ? 'checked' : '' }}
-                               onchange="toggleApplicantMode('existing')">
-                        <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:shadow-sm">
-                            Solicitante existente
-                        </span>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="applicant_mode" value="new" class="sr-only peer"
-                               {{ old('applicant_mode') === 'new' ? 'checked' : '' }}
-                               onchange="toggleApplicantMode('new')">
-                        <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:shadow-sm">
-                            + Registrar nuevo
-                        </span>
-                    </label>
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold text-white"
+                              style="background-color: {{ $tenant->primary_color }}">1</span>
+                        <h2 class="text-base font-bold text-slate-900">Datos del Solicitante</h2>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="applicant_mode" value="existing" class="sr-only peer"
+                                   {{ old('applicant_mode', 'existing') === 'existing' ? 'checked' : '' }}
+                                   onchange="toggleApplicantMode('existing')">
+                            <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-xs text-slate-600 transition">
+                                Solicitante existente
+                            </span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="applicant_mode" value="new" class="sr-only peer"
+                                   {{ old('applicant_mode') === 'new' ? 'checked' : '' }}
+                                   onchange="toggleApplicantMode('new')">
+                            <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-xs text-slate-600 transition">
+                                + Registrar nuevo
+                            </span>
+                        </label>
+                    </div>
                 </div>
-            </div>
 
-            <div id="existing-applicant-box" class="{{ old('applicant_mode', 'existing') === 'new' ? 'hidden' : '' }}">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Seleccionar cliente</label>
-                <select name="applicant_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                    @foreach($applicants as $applicant)
-                        <option value="{{ $applicant->id }}" {{ (string) old('applicant_id') === (string) $applicant->id ? 'selected' : '' }}>
-                            {{ $applicant->full_name }} ({{ $applicant->document_number }}) — Ingresos: ${{ number_format((float) $applicant->monthly_income, 2) }} / Historial: {{ $applicant->credit_history_months }} meses
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div id="new-applicant-box" class="grid grid-cols-1 sm:grid-cols-2 gap-4 {{ old('applicant_mode', 'existing') === 'new' ? '' : 'hidden' }}">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo</label>
-                    <input type="text" name="full_name" value="{{ old('full_name') }}" placeholder="Ej. Andrea Salgado"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Documento / Cédula</label>
-                    <input type="text" name="document_number" value="{{ old('document_number') }}" placeholder="Ej. 1720998811"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico</label>
-                    <input type="email" name="email" value="{{ old('email') }}" placeholder="andrea@ejemplo.com"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label>
-                    <input type="text" name="phone" value="{{ old('phone') }}" placeholder="+593 999999999"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ingresos mensuales ($)</label>
-                    <input type="number" step="0.01" name="monthly_income" value="{{ old('monthly_income', '1400') }}"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Gastos mensuales ($)</label>
-                    <input type="number" step="0.01" name="monthly_expenses" value="{{ old('monthly_expenses', '500') }}"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de empleo</label>
-                    <select name="employment_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                        <option value="formal" {{ old('employment_type') === 'formal' ? 'selected' : '' }}>Formal</option>
-                        <option value="dependiente" {{ old('employment_type') === 'dependiente' ? 'selected' : '' }}>Dependiente</option>
-                        <option value="independiente" {{ old('employment_type') === 'independiente' ? 'selected' : '' }}>Independiente</option>
-                        <option value="informal" {{ old('employment_type') === 'informal' ? 'selected' : '' }}>Informal</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Historial crediticio (meses)</label>
-                    <input type="number" name="credit_history_months" value="{{ old('credit_history_months', '24') }}"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-            <h2 class="text-base font-semibold text-slate-900 border-b border-slate-100 pb-4">2. Condiciones del Microcrédito</h2>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="sm:col-span-3">
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Producto financiero</label>
-                    <select id="credit_product_id" name="credit_product_id" onchange="updateLoanPreview()"
-                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                        @foreach($products as $product)
-                            <option value="{{ $product->id }}"
-                                    data-min-amount="{{ $product->min_amount }}"
-                                    data-max-amount="{{ $product->max_amount }}"
-                                    data-min-term="{{ $product->min_term_months }}"
-                                    data-max-term="{{ $product->max_term_months }}"
-                                    data-rate="{{ $product->annual_interest_rate }}"
-                                    {{ (string) old('credit_product_id') === (string) $product->id ? 'selected' : '' }}>
-                                {{ $product->name }} ({{ $product->code }}) — ${{ number_format((float) $product->min_amount) }} a ${{ number_format((float) $product->max_amount) }} · {{ $product->annual_interest_rate }}% anual · {{ $product->min_term_months }}-{{ $product->max_term_months }} meses
+                <div id="existing-applicant-box" class="{{ old('applicant_mode', 'existing') === 'new' ? 'hidden' : '' }}">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Seleccionar cliente</label>
+                    <select name="applicant_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                        @foreach($applicants as $applicant)
+                            <option value="{{ $applicant->id }}" {{ (string) old('applicant_id') === (string) $applicant->id ? 'selected' : '' }}>
+                                {{ $applicant->full_name }} ({{ $applicant->document_number }}) — Ingresos: ${{ number_format((float) $applicant->monthly_income, 2) }} / Historial: {{ $applicant->credit_history_months }} meses
                             </option>
                         @endforeach
                     </select>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Monto solicitado ($)</label>
-                    <input id="requested_amount" type="number" step="0.01" name="requested_amount" value="{{ old('requested_amount', '500') }}" required
-                           oninput="updateLoanPreview()"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                    <p id="amount-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Plazo (meses)</label>
-                    <input id="term_months" type="number" name="term_months" value="{{ old('term_months', '12') }}" required
-                           oninput="updateLoanPreview()"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                    <p id="term-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
-                </div>
-
-                <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col justify-center">
-                    <span class="text-[11px] font-medium text-slate-500">Cuota mensual estimada</span>
-                    <span id="estimated-payment-preview" class="text-lg font-extrabold text-slate-900 mt-0.5">$0.00</span>
-                    <span id="preview-rate-label" class="text-[11px] text-slate-500">Amortización francesa</span>
-                </div>
-
-                <div class="sm:col-span-3">
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Propósito del crédito</label>
-                    <input type="text" name="purpose" value="{{ old('purpose') }}" required
-                           placeholder="Ej. Compra de mercadería e insumos para punto de venta"
-                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <div id="new-applicant-box" class="grid grid-cols-1 sm:grid-cols-2 gap-4 {{ old('applicant_mode', 'existing') === 'new' ? '' : 'hidden' }}">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo</label>
+                        <input type="text" name="full_name" value="{{ old('full_name') }}" placeholder="Ej. Andrea Salgado"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Documento / Cédula</label>
+                        <input type="text" name="document_number" value="{{ old('document_number') }}" placeholder="Ej. 1720998811"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico</label>
+                        <input type="email" name="email" value="{{ old('email') }}" placeholder="andrea@ejemplo.com"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label>
+                        <input type="text" name="phone" value="{{ old('phone') }}" placeholder="+593 999999999"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Ingresos mensuales ($)</label>
+                        <input type="number" step="0.01" name="monthly_income" value="{{ old('monthly_income', '1400') }}"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Gastos mensuales ($)</label>
+                        <input type="number" step="0.01" name="monthly_expenses" value="{{ old('monthly_expenses', '500') }}"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de empleo</label>
+                        <select name="employment_type" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                            <option value="formal" {{ old('employment_type') === 'formal' ? 'selected' : '' }}>Formal</option>
+                            <option value="dependiente" {{ old('employment_type') === 'dependiente' ? 'selected' : '' }}>Dependiente</option>
+                            <option value="independiente" {{ old('employment_type') === 'independiente' ? 'selected' : '' }}>Independiente</option>
+                            <option value="informal" {{ old('employment_type') === 'informal' ? 'selected' : '' }}>Informal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Historial crediticio (meses)</label>
+                        <input type="number" name="credit_history_months" value="{{ old('credit_history_months', '24') }}"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
                 </div>
             </div>
 
-            <label class="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-                <input type="checkbox" name="evaluate_sync" value="1" checked class="mt-1 rounded border-slate-300">
-                <span class="text-sm">
-                    <span class="font-semibold text-slate-900 block">Ejecutar motor de scoring de inmediato</span>
-                    <span class="text-xs text-slate-600">
-                        Si lo desmarcas, la solicitud quedará en estado <strong>Recibida</strong> esperando al worker de colas (<code class="font-mono">php artisan queue:work</code>).
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+                    <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold text-white"
+                          style="background-color: {{ $tenant->primary_color }}">2</span>
+                    <h2 class="text-base font-bold text-slate-900">Condiciones del Microcrédito</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Producto financiero</label>
+                        <select id="credit_product_id" name="credit_product_id" onchange="updateLoanPreview()"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                            @foreach($products as $product)
+                                <option value="{{ $product->id }}"
+                                        data-min-amount="{{ $product->min_amount }}"
+                                        data-max-amount="{{ $product->max_amount }}"
+                                        data-min-term="{{ $product->min_term_months }}"
+                                        data-max-term="{{ $product->max_term_months }}"
+                                        data-rate="{{ $product->annual_interest_rate }}"
+                                        {{ (string) old('credit_product_id') === (string) $product->id ? 'selected' : '' }}>
+                                    {{ $product->name }} ({{ $product->code }}) — ${{ number_format((float) $product->min_amount) }} a ${{ number_format((float) $product->max_amount) }} · {{ $product->annual_interest_rate }}% anual · {{ $product->min_term_months }}-{{ $product->max_term_months }} meses
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Monto solicitado ($)</label>
+                        <input id="requested_amount" type="number" step="0.01" name="requested_amount" value="{{ old('requested_amount', '500') }}" required
+                               oninput="updateLoanPreview()"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                        <p id="amount-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Plazo (meses)</label>
+                        <input id="term_months" type="number" name="term_months" value="{{ old('term_months', '12') }}" required
+                               oninput="updateLoanPreview()"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                        <p id="term-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Propósito del crédito</label>
+                        <input type="text" name="purpose" value="{{ old('purpose') }}" required
+                               placeholder="Ej. Compra de mercadería e insumos para punto de venta"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+                    </div>
+                </div>
+
+                <label class="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-slate-100/70 transition">
+                    <input type="checkbox" name="evaluate_sync" value="1" checked class="mt-1 rounded border-slate-300">
+                    <span class="text-sm">
+                        <span class="font-semibold text-slate-900 block">Ejecutar motor de scoring de inmediato</span>
+                        <span class="text-xs text-slate-600">
+                            Si lo desmarcas, la solicitud quedará en estado <strong>Recibida</strong> esperando al worker de colas (<code class="font-mono">php artisan queue:work</code>).
+                        </span>
                     </span>
-                </span>
-            </label>
+                </label>
+            </div>
         </div>
 
-        <div class="flex justify-end gap-3">
-            <a href="{{ route('tenant.dashboard', $tenant) }}"
-               class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                Cancelar
-            </a>
-            <button type="submit"
-                    class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-90"
-                    style="background-color: {{ $tenant->primary_color }}">
-                Registrar Solicitud
-            </button>
-        </div>
+        <aside class="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm space-y-5">
+            <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Simulador en Vivo</span>
+                <h3 class="text-base font-bold text-slate-900 mt-0.5">Resumen de Cuota</h3>
+            </div>
+
+            <div class="rounded-2xl p-5 text-white shadow-sm" style="background-color: {{ $tenant->primary_color }}">
+                <div class="text-xs opacity-85">Cuota mensual estimada</div>
+                <div id="estimated-payment-preview" class="text-3xl font-extrabold mt-1">$0.00/mes</div>
+                <div id="preview-rate-label" class="text-[11px] opacity-85 mt-2">Amortización francesa</div>
+            </div>
+
+            <div class="text-xs space-y-2.5 bg-slate-50 rounded-xl p-4 border border-slate-100">
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Expediente inicial</span>
+                    <span class="font-semibold text-slate-800">3 documentos</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Score mínimo tenant</span>
+                    <span class="font-semibold text-slate-800">{{ $tenant->setting('min_credit_score', 550) }} pts</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Tope estándar</span>
+                    <span class="font-semibold text-slate-800">${{ number_format((float) $tenant->setting('auto_approve_max_amount', 800), 2) }}</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5 pt-2">
+                <button type="submit"
+                        class="w-full px-5 py-3 rounded-xl text-sm font-bold text-white shadow-sm hover:opacity-95 transition"
+                        style="background-color: {{ $tenant->primary_color }}">
+                    Registrar Solicitud →
+                </button>
+                <a href="{{ route('tenant.dashboard', $tenant) }}"
+                   class="w-full text-center px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+                    Cancelar y volver
+                </a>
+            </div>
+        </aside>
     </form>
 
     <script>
