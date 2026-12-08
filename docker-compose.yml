@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: crediflow-postgres
+    restart: unless-stopped
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: crediflow
+      POSTGRES_USER: crediflow
+      POSTGRES_PASSWORD: crediflow_secret
+    volumes:
+      - crediflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crediflow -d crediflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  crediflow_pgdata:

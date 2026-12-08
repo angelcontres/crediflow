@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('credit_products', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('name');
+            $table->string('code', 40);
+            $table->decimal('min_amount', 12, 2);
+            $table->decimal('max_amount', 12, 2);
+            $table->decimal('annual_interest_rate', 5, 2);
+            $table->unsignedSmallInteger('min_term_months');
+            $table->unsignedSmallInteger('max_term_months');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+
+            $table->unique(['tenant_id', 'code']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('credit_products');
+    }
+};

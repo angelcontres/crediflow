@@ -1,0 +1,290 @@
+@extends('layouts.app')
+
+@section('title', "{$application->reference_code} — {$tenant->name} | CrediFlow")
+
+@section('content')
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <a href="{{ route('tenant.dashboard', $tenant) }}" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                ← Volver al tablero de {{ $tenant->name }}
+            </a>
+            <div class="flex flex-wrap items-center gap-3 mt-1">
+                <h1 class="text-2xl font-bold font-mono text-slate-900">{{ $application->reference_code }}</h1>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ring-1 ring-inset {{ $application->status->badgeClasses() }}">
+                    {{ $application->status->label() }}
+                </span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">{{ $application->purpose }}</p>
+        </div>
+
+        @if($application->status === \App\Enums\LoanStatus::SUBMITTED)
+            <form method="POST" action="{{ route('tenant.applications.evaluate', [$tenant, $application->id]) }}">
+                @csrf
+                <button type="submit"
+                        class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-90"
+                        style="background-color: {{ $tenant->primary_color }}">
+                    Ejecutar Scoring Ahora
+                </button>
+            </form>
+        @endif
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+            {{-- Financial summary --}}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                <h2 class="text-base font-semibold text-slate-900 mb-4">Resumen Crediticio y Solicitante</h2>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <div class="text-xs text-slate-500">Monto</div>
+                        <div class="text-lg font-bold text-slate-900">${{ number_format((float) $application->requested_amount, 2) }}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <div class="text-xs text-slate-500">Plazo / Tasa</div>
+                        <div class="text-lg font-bold text-slate-900">{{ $application->term_months }}m · {{ $application->interest_rate }}%</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <div class="text-xs text-slate-500">Cuota Est.</div>
+                        <div class="text-lg font-bold text-slate-900">${{ number_format((float) $application->estimated_monthly_payment, 2) }}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <div class="text-xs text-slate-500">Producto</div>
+                        <div class="text-sm font-semibold text-slate-900 mt-1">{{ $application->creditProduct->name }}</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm border-t border-slate-100 pt-4">
+                    <div>
+                        <div class="text-xs text-slate-500">Solicitante</div>
+                        <div class="font-semibold text-slate-900">{{ $application->applicant->full_name }}</div>
+                        <div class="text-xs text-slate-500">{{ $application->applicant->document_number }} · {{ $application->applicant->email }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Ingresos / Gastos</div>
+                        <div class="font-semibold text-slate-900">
+                            ${{ number_format((float) $application->applicant->monthly_income, 2) }} / ${{ number_format((float) $application->applicant->monthly_expenses, 2) }}
+                        </div>
+                        <div class="text-xs text-slate-500">Disponible neto: ${{ number_format($application->applicant->netMonthlyIncome(), 2) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Perfil Laboral</div>
+                        <div class="font-semibold capitalize text-slate-900">{{ $application->applicant->employment_type }}</div>
+                        <div class="text-xs text-slate-500">Historial: {{ $application->applicant->credit_history_months }} meses</div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Risk Scoring --}}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-semibold text-slate-900">Motor de Scoring de Riesgo</h2>
+                    @if($application->risk_tier)
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ring-1 ring-inset {{ $application->risk_tier->badgeClasses() }}">
+                            {{ $application->risk_tier->label() }}
+                        </span>
+                    @endif
+                </div>
+
+                @if($application->risk_score !== null)
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="text-3xl font-extrabold text-slate-900">
+                            {{ $application->risk_score }} <span class="text-sm font-normal text-slate-500">/ 1000</span>
+                        </div>
+                        <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full"
+                                 style="width: {{ min(100, max(0, round($application->risk_score / 10))) }}%; background-color: {{ $tenant->primary_color }}"></div>
+                        </div>
+                    </div>
+
+                    @if($application->scoring_breakdown)
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="text-slate-500 block">Base Modelo</span>
+                                <span class="font-bold text-slate-900">{{ $application->scoring_breakdown['base'] ?? 450 }} pts</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="text-slate-500 block">DTI ({{ number_format(($application->scoring_breakdown['dti_ratio'] ?? 0) * 100, 1) }}%)</span>
+                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['dti_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['dti_factor'] ?? 0 }} pts</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="text-slate-500 block">Historial Crediticio</span>
+                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['history_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['history_factor'] ?? 0 }} pts</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="text-slate-500 block">Estabilidad Laboral</span>
+                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['employment_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['employment_factor'] ?? 0 }} pts</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50">
+                                <span class="text-slate-500 block">Cobertura de Cuota</span>
+                                <span class="font-bold text-slate-900">{{ ($application->scoring_breakdown['income_coverage_factor'] ?? 0) >= 0 ? '+' : '' }}{{ $application->scoring_breakdown['income_coverage_factor'] ?? 0 }} pts</span>
+                            </div>
+                        </div>
+                    @endif
+                @else
+                    <p class="text-sm text-slate-500">
+                        La solicitud aún no ha sido evaluada por el motor de scoring.
+                    </p>
+                @endif
+            </div>
+
+            {{-- Document Checklist --}}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                <h2 class="text-base font-semibold text-slate-900 mb-4">Expediente Documental</h2>
+                <div class="space-y-3">
+                    @foreach($application->documents as $doc)
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-sm text-slate-900">{{ $doc->typeLabel() }}</span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset {{ $doc->status->badgeClasses() }}">
+                                        {{ $doc->status->label() }}
+                                    </span>
+                                </div>
+                                <div class="text-xs font-mono text-slate-500 mt-1">{{ $doc->file_reference }}</div>
+                                @if($doc->notes)
+                                    <div class="text-xs text-rose-700 mt-1">{{ $doc->notes }}</div>
+                                @endif
+                            </div>
+
+                            @if(! $application->status->isTerminal())
+                                <div class="flex items-center gap-2">
+                                    <form method="POST" action="{{ route('tenant.applications.documents.update', [$tenant, $application->id, $doc->id]) }}">
+                                        @csrf
+                                        <input type="hidden" name="status" value="verified">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+                                            Verificar
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('tenant.applications.documents.update', [$tenant, $application->id, $doc->id]) }}">
+                                        @csrf
+                                        <input type="hidden" name="status" value="rejected">
+                                        <input type="hidden" name="notes" value="Requiere documento actualizado o legible.">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200">
+                                            Rechazar
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            {{-- Workflow Actions & Disbursement --}}
+            @if(! $application->status->isTerminal())
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+                    @if($application->status === \App\Enums\LoanStatus::APPROVED && ! $application->disbursement)
+                        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                            <h3 class="text-sm font-bold text-emerald-900 mb-3">Ejecutar Desembolso Atómico</h3>
+                            <form method="POST" action="{{ route('tenant.applications.disburse', [$tenant, $application->id]) }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                @csrf
+                                <div>
+                                    <label class="block text-xs font-semibold text-emerald-900 mb-1">Canal</label>
+                                    <select name="channel" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm">
+                                        <option value="transferencia_inmediata">Transferencia Inmediata</option>
+                                        <option value="ach">Transferencia ACH</option>
+                                        <option value="billetera_digital">Billetera Digital</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-emerald-900 mb-1">Cuenta destino</label>
+                                    <input type="text" name="destination_account" value="CTA-2200{{ str_pad((string) $application->id, 6, '0', STR_PAD_LEFT) }}" required
+                                           class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm">
+                                </div>
+                                <div class="flex items-end">
+                                    <button type="submit"
+                                            class="w-full px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800">
+                                        Desembolsar ${{ number_format((float) $application->requested_amount, 2) }}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
+
+                    @if(count($allowedTransitions) > 0)
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900 mb-3">Transición de Etapa (Workflow)</h2>
+                            <form method="POST" action="{{ route('tenant.applications.transition', [$tenant, $application->id]) }}" class="space-y-3">
+                                @csrf
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Comentario / Bitácora</label>
+                                    <input type="text" name="comment" placeholder="Motivo de la decisión o nota para auditoría..."
+                                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach($allowedTransitions as $nextStatus)
+                                        @if($nextStatus !== \App\Enums\LoanStatus::DISBURSED)
+                                            <button type="submit" name="to_status" value="{{ $nextStatus->value }}"
+                                                    class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800">
+                                                Pasar a: {{ $nextStatus->label() }}
+                                            </button>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
+            @if($application->disbursement)
+                <div class="bg-teal-50 rounded-2xl border border-teal-200 p-6">
+                    <h2 class="text-base font-bold text-teal-900 mb-3">Comprobante de Desembolso</h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                        <div>
+                            <span class="text-xs text-teal-700 block">Referencia</span>
+                            <span class="font-mono font-bold text-teal-950">{{ $application->disbursement->transaction_reference }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-teal-700 block">Monto</span>
+                            <span class="font-bold text-teal-950">${{ number_format((float) $application->disbursement->amount, 2) }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-teal-700 block">Canal / Cuenta</span>
+                            <span class="font-medium text-teal-950">{{ $application->disbursement->channel }} · {{ $application->disbursement->destination_account }}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-teal-700 block">Fecha</span>
+                            <span class="font-medium text-teal-950">{{ $application->disbursement->disbursed_at->format('d/m/Y H:i') }}</span>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        {{-- Audit Timeline --}}
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 h-fit">
+            <h2 class="text-base font-semibold text-slate-900 mb-4">Bitácora de Auditoría</h2>
+            <ol class="relative border-l border-slate-200 ml-2 space-y-5">
+                @foreach($application->workflowLogs as $log)
+                    @php
+                        $toEnum = \App\Enums\LoanStatus::tryFrom($log->to_status);
+                        $fromEnum = $log->from_status ? \App\Enums\LoanStatus::tryFrom($log->from_status) : null;
+                    @endphp
+                    <li class="ml-5">
+                        <span class="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border border-white"
+                              style="background-color: {{ $tenant->primary_color }}"></span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-900">
+                                {{ $fromEnum ? $fromEnum->label().' → ' : '' }}{{ $toEnum?->label() ?? $log->to_status }}
+                            </span>
+                            @if($log->duration_seconds !== null)
+                                <span class="text-[11px] font-mono text-slate-400">{{ $log->duration_seconds }}s</span>
+                            @endif
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5">
+                            {{ $log->actor_name }} · {{ $log->created_at?->format('d/m H:i:s') }}
+                        </div>
+                        @if($log->comment)
+                            <p class="text-xs text-slate-700 mt-1.5 bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+                                {{ $log->comment }}
+                            </p>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </div>
+    </div>
+@endsection
