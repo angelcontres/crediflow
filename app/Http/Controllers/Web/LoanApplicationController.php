@@ -26,8 +26,7 @@ class LoanApplicationController extends Controller
     public function __construct(
         private readonly LoanWorkflowService $workflow,
         private readonly TenantContext $tenantContext,
-    ) {
-    }
+    ) {}
 
     public function create(Tenant $tenant): View
     {
@@ -89,7 +88,12 @@ class LoanApplicationController extends Controller
 
         $loanData['applicant_id'] = $applicantId;
 
-        $application = $this->workflow->createApplication($activeTenant, $loanData, $request->user());
+        $application = $this->workflow->createApplication(
+            $activeTenant,
+            $loanData,
+            $request->user(),
+            dispatchScoring: ! $request->boolean('evaluate_sync'),
+        );
 
         if ($request->boolean('evaluate_sync')) {
             EvaluateLoanRiskJob::dispatchSync($application->id, $activeTenant->id);

@@ -20,14 +20,12 @@ use Illuminate\Validation\ValidationException;
 
 class LoanWorkflowService
 {
-    public function __construct(private readonly LoanCalculator $calculator)
-    {
-    }
+    public function __construct(private readonly LoanCalculator $calculator) {}
 
     /**
      * Creates a loan application with required documents, initial log, and queued risk evaluation.
      */
-    public function createApplication(Tenant $tenant, array $data, ?User $actor = null): LoanApplication
+    public function createApplication(Tenant $tenant, array $data, ?User $actor = null, bool $dispatchScoring = true): LoanApplication
     {
         $product = CreditProduct::query()
             ->where('tenant_id', $tenant->id)
@@ -125,7 +123,9 @@ class LoanWorkflowService
 
         $this->forgetMetricsCache($tenant->id);
 
-        EvaluateLoanRiskJob::dispatch($application->id, $tenant->id);
+        if ($dispatchScoring) {
+            EvaluateLoanRiskJob::dispatch($application->id, $tenant->id);
+        }
 
         return $application->fresh(['applicant', 'creditProduct', 'documents', 'workflowLogs']);
     }
