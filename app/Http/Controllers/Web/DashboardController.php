@@ -16,13 +16,13 @@ class DashboardController extends Controller
     public function __construct(
         private readonly LoanWorkflowService $workflow,
         private readonly TenantContext $tenantContext,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, Tenant $tenant): View
     {
         $activeTenant = $this->tenantContext->get() ?? $tenant;
         $selectedStatus = $request->query('status');
+        $searchQuery = trim((string) $request->query('q', ''));
 
         $query = LoanApplication::query()
             ->with(['applicant', 'creditProduct', 'disbursement'])
@@ -32,6 +32,16 @@ class DashboardController extends Controller
             $query->status($selectedStatus);
         } else {
             $selectedStatus = null;
+        }
+
+        if ($searchQuery !== '') {
+            $query->where(function ($q) use ($searchQuery): void {
+                $q->where('reference_code', 'like', "%{$searchQuery}%")
+                    ->orWhereHas('applicant', function ($aq) use ($searchQuery): void {
+                        $aq->where('full_name', 'like', "%{$searchQuery}%")
+                            ->orWhere('document_number', 'like', "%{$searchQuery}%");
+                    });
+            });
         }
 
         $applications = $query->paginate(12)->withQueryString();
@@ -45,6 +55,7 @@ class DashboardController extends Controller
             'applications' => $applications,
             'statuses' => LoanStatus::cases(),
             'selectedStatus' => $selectedStatus,
+            'searchQuery' => $searchQuery,
         ]);
     }
 }

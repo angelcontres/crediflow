@@ -25,10 +25,13 @@
                               style="background-color: {{ $tenant->primary_color }}">1</span>
                         <h2 class="text-base font-bold text-slate-900">Datos del Solicitante</h2>
                     </div>
+                    @php
+                        $defaultApplicantMode = old('applicant_mode', $applicants->isEmpty() ? 'new' : 'existing');
+                    @endphp
                     <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
                         <label class="cursor-pointer">
                             <input type="radio" name="applicant_mode" value="existing" class="sr-only peer"
-                                   {{ old('applicant_mode', 'existing') === 'existing' ? 'checked' : '' }}
+                                   {{ $defaultApplicantMode === 'existing' ? 'checked' : '' }}
                                    onchange="toggleApplicantMode('existing')">
                             <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-xs text-slate-600 transition">
                                 Solicitante existente
@@ -36,7 +39,7 @@
                         </label>
                         <label class="cursor-pointer">
                             <input type="radio" name="applicant_mode" value="new" class="sr-only peer"
-                                   {{ old('applicant_mode') === 'new' ? 'checked' : '' }}
+                                   {{ $defaultApplicantMode === 'new' ? 'checked' : '' }}
                                    onchange="toggleApplicantMode('new')">
                             <span class="px-3 py-1.5 rounded-lg inline-block peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-xs text-slate-600 transition">
                                 + Registrar nuevo
@@ -45,18 +48,20 @@
                     </div>
                 </div>
 
-                <div id="existing-applicant-box" class="{{ old('applicant_mode', 'existing') === 'new' ? 'hidden' : '' }}">
+                <div id="existing-applicant-box" class="{{ $defaultApplicantMode === 'new' ? 'hidden' : '' }}">
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">Seleccionar cliente</label>
                     <select name="applicant_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
-                        @foreach($applicants as $applicant)
+                        @forelse($applicants as $applicant)
                             <option value="{{ $applicant->id }}" {{ (string) old('applicant_id') === (string) $applicant->id ? 'selected' : '' }}>
                                 {{ $applicant->full_name }} ({{ $applicant->document_number }}) — Ingresos: ${{ number_format((float) $applicant->monthly_income, 2) }} / Historial: {{ $applicant->credit_history_months }} meses
                             </option>
-                        @endforeach
+                        @empty
+                            <option value="">No hay solicitantes registrados aún — usa "+ Registrar nuevo"</option>
+                        @endforelse
                     </select>
                 </div>
 
-                <div id="new-applicant-box" class="grid grid-cols-1 sm:grid-cols-2 gap-4 {{ old('applicant_mode', 'existing') === 'new' ? '' : 'hidden' }}">
+                <div id="new-applicant-box" class="grid grid-cols-1 sm:grid-cols-2 gap-4 {{ $defaultApplicantMode === 'new' ? '' : 'hidden' }}">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo</label>
                         <input type="text" name="full_name" value="{{ old('full_name') }}" placeholder="Ej. Andrea Salgado"

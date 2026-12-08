@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WorkflowLog;
 use App\Services\LoanCalculator;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
@@ -256,7 +257,7 @@ class DatabaseSeeder extends Seeder
         User $analyst,
         User $supervisor,
         User $admin,
-        \Illuminate\Support\Carbon $baseTime,
+        Carbon $baseTime,
     ): void {
         $steps = match ($targetStatus) {
             LoanStatus::SUBMITTED => [

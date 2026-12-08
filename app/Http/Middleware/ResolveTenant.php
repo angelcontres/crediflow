@@ -15,9 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ResolveTenant
 {
-    public function __construct(private readonly TenantContext $tenantContext)
-    {
-    }
+    public function __construct(private readonly TenantContext $tenantContext) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -37,7 +35,7 @@ class ResolveTenant
                 ?->getAttributes())
             : null;
 
-        $tenant = is_array($cached) ? (new Tenant())->newFromBuilder($cached) : null;
+        $tenant = is_array($cached) ? (new Tenant)->newFromBuilder($cached) : null;
 
         if (! $tenant) {
             if ($request->expectsJson() || $request->is('api/*')) {

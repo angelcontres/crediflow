@@ -63,18 +63,41 @@
         </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 mb-6">
-        <a href="{{ route('tenant.dashboard', $tenant) }}"
-           class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition shadow-2xs {{ $selectedStatus === null ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' }}">
-            Todas ({{ $metrics['total'] }})
-        </a>
-        @foreach($statuses as $status)
-            @php $count = $metrics['by_status'][$status->value] ?? 0; @endphp
-            <a href="{{ route('tenant.dashboard', [$tenant, 'status' => $status->value]) }}"
-               class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition shadow-2xs {{ $selectedStatus === $status->value ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' }}">
-                {{ $status->label() }} ({{ $count }})
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('tenant.dashboard', array_filter(['tenant' => $tenant, 'q' => ($searchQuery ?? '') !== '' ? $searchQuery : null])) }}"
+               class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition shadow-2xs {{ $selectedStatus === null ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' }}">
+                Todas ({{ $metrics['total'] }})
             </a>
-        @endforeach
+            @foreach($statuses as $status)
+                @php $count = $metrics['by_status'][$status->value] ?? 0; @endphp
+                <a href="{{ route('tenant.dashboard', array_filter(['tenant' => $tenant, 'status' => $status->value, 'q' => ($searchQuery ?? '') !== '' ? $searchQuery : null])) }}"
+                   class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition shadow-2xs {{ $selectedStatus === $status->value ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' }}">
+                    {{ $status->label() }} ({{ $count }})
+                </a>
+            @endforeach
+        </div>
+
+        <form method="GET" action="{{ route('tenant.dashboard', $tenant) }}" class="flex items-center gap-2 shrink-0">
+            @if($selectedStatus)
+                <input type="hidden" name="status" value="{{ $selectedStatus }}">
+            @endif
+            <div class="relative">
+                <input type="search" name="q" value="{{ $searchQuery ?? '' }}"
+                       placeholder="Buscar código, nombre o cédula..."
+                       class="w-64 rounded-xl border border-slate-200 bg-white pl-3.5 pr-8 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300">
+            </div>
+            <button type="submit"
+                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+                Buscar
+            </button>
+            @if(($searchQuery ?? '') !== '')
+                <a href="{{ route('tenant.dashboard', array_filter(['tenant' => $tenant, 'status' => $selectedStatus])) }}"
+                   class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition">
+                    Limpiar
+                </a>
+            @endif
+        </form>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">

@@ -19,8 +19,7 @@ class EvaluateLoanRiskJob implements ShouldQueue
     public function __construct(
         public int $loanApplicationId,
         public int $tenantId,
-    ) {
-    }
+    ) {}
 
     public function handle(
         TenantContext $tenantContext,

@@ -76,5 +76,13 @@ class MetricsAndObservabilityTest extends TestCase
             ->getJson("/api/v1/applications/{$app->id}")
             ->assertOk()
             ->assertJsonStructure(['data' => ['workflow_logs']]);
+
+        $this->get('/t/fintech-rayo?q='.urlencode($app->reference_code))
+            ->assertOk()
+            ->assertSee($app->reference_code);
+
+        $this->get('/t/fintech-rayo?q=NO-EXISTE-99999')
+            ->assertOk()
+            ->assertSee('No hay solicitudes registradas para este filtro.');
     }
 }
