@@ -90,7 +90,12 @@ class LoanApplicationController extends Controller
 
             $loanData['applicant_id'] = $applicantId;
 
-            return $this->workflow->createApplication($activeTenant, $loanData, $request->user());
+            return $this->workflow->createApplication(
+                $activeTenant,
+                $loanData,
+                $request->user(),
+                dispatchScoring: ! $request->boolean('evaluate_sync'),
+            );
         });
 
         if ($request->boolean('evaluate_sync')) {

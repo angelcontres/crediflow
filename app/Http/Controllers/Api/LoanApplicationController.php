@@ -22,8 +22,7 @@ class LoanApplicationController extends Controller
     public function __construct(
         private readonly LoanWorkflowService $workflow,
         private readonly TenantContext $tenantContext,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -43,7 +42,11 @@ class LoanApplicationController extends Controller
         $tenant = $this->tenantContext->get();
         $validated = $request->validated();
 
-        $application = $this->workflow->createApplication($tenant, $validated);
+        $application = $this->workflow->createApplication(
+            $tenant,
+            $validated,
+            dispatchScoring: ! $request->boolean('evaluate_sync'),
+        );
 
         if ($request->boolean('evaluate_sync')) {
             EvaluateLoanRiskJob::dispatchSync($application->id, $tenant->id);
