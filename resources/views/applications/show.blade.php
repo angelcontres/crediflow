@@ -120,6 +120,53 @@
                         <div class="text-xs text-slate-500">Historial: {{ $application->applicant->credit_history_months }} meses</div>
                     </div>
                 </div>
+
+                @if(! empty($amortizationSchedule))
+                    @php
+                        $totalInterest = array_sum(array_column($amortizationSchedule, 'interest'));
+                        $totalPayable = array_sum(array_column($amortizationSchedule, 'payment'));
+                    @endphp
+                    <details class="mt-5 border-t border-slate-100 pt-4 group">
+                        <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-700 hover:text-slate-900">
+                            <span>Ver tabla de amortización francesa ({{ count($amortizationSchedule) }} cuotas · Interés total: ${{ number_format($totalInterest, 2) }})</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 group-open:hidden">Mostrar</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 hidden group-open:inline">Ocultar</span>
+                        </summary>
+                        <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 max-h-72">
+                            <table class="min-w-full divide-y divide-slate-200 text-xs">
+                                <thead class="bg-slate-50 text-slate-500 sticky top-0">
+                                <tr>
+                                    <th class="px-3 py-2 text-left font-semibold">#</th>
+                                    <th class="px-3 py-2 text-right font-semibold">Cuota</th>
+                                    <th class="px-3 py-2 text-right font-semibold">Capital</th>
+                                    <th class="px-3 py-2 text-right font-semibold">Interés</th>
+                                    <th class="px-3 py-2 text-right font-semibold">Saldo</th>
+                                </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                @foreach($amortizationSchedule as $row)
+                                    <tr>
+                                        <td class="px-3 py-1.5 font-mono text-slate-500">{{ $row['installment'] }}</td>
+                                        <td class="px-3 py-1.5 text-right font-semibold text-slate-900">${{ number_format($row['payment'], 2) }}</td>
+                                        <td class="px-3 py-1.5 text-right text-emerald-700">${{ number_format($row['principal'], 2) }}</td>
+                                        <td class="px-3 py-1.5 text-right text-amber-700">${{ number_format($row['interest'], 2) }}</td>
+                                        <td class="px-3 py-1.5 text-right font-mono text-slate-700">${{ number_format($row['balance'], 2) }}</td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                                <tfoot class="bg-slate-50 font-bold text-slate-900 border-t border-slate-200">
+                                <tr>
+                                    <td class="px-3 py-2">Total</td>
+                                    <td class="px-3 py-2 text-right">${{ number_format($totalPayable, 2) }}</td>
+                                    <td class="px-3 py-2 text-right">${{ number_format((float) $application->requested_amount, 2) }}</td>
+                                    <td class="px-3 py-2 text-right">${{ number_format($totalInterest, 2) }}</td>
+                                    <td class="px-3 py-2 text-right font-mono">$0.00</td>
+                                </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </details>
+                @endif
             </div>
 
             {{-- Risk Scoring --}}

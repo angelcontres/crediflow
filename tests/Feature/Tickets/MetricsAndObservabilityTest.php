@@ -7,6 +7,7 @@ use App\Models\Applicant;
 use App\Models\CreditProduct;
 use App\Models\LoanApplication;
 use App\Models\Tenant;
+use App\Services\LoanCalculator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -84,5 +85,25 @@ class MetricsAndObservabilityTest extends TestCase
         $this->get('/t/fintech-rayo?q=NO-EXISTE-99999')
             ->assertOk()
             ->assertSee('No hay solicitudes registradas para este filtro.');
+
+        $csvResponse = $this->get('/t/fintech-rayo/export')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString($app->reference_code, $csvContent);
+
+        $otherApp = LoanApplication::withoutGlobalScopes()
+            ->where('tenant_id', '!=', $tenant->id)
+            ->firstOrFail();
+        $this->assertStringNotContainsString($otherApp->reference_code, $csvContent);
+
+        $schedule = app(LoanCalculator::class)->amortizationSchedule(600.0, 24.0, 6);
+        $this->assertCount(6, $schedule);
+        $this->assertSame(0.0, $schedule[5]['balance']);
+
+        $this->get("/t/fintech-rayo/applications/{$app->id}")
+            ->assertOk()
+            ->assertSee('Ver tabla de amortización francesa');
     }
 }

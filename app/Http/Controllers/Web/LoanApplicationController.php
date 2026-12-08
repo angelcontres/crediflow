@@ -14,6 +14,7 @@ use App\Models\ApplicationDocument;
 use App\Models\CreditProduct;
 use App\Models\LoanApplication;
 use App\Models\Tenant;
+use App\Services\LoanCalculator;
 use App\Services\LoanWorkflowService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -123,6 +124,11 @@ class LoanApplicationController extends Controller
             'allTenants' => Tenant::query()->where('is_active', true)->orderBy('id')->get(),
             'application' => $model,
             'allowedTransitions' => $model->status->allowedTransitions(),
+            'amortizationSchedule' => app(LoanCalculator::class)->amortizationSchedule(
+                (float) $model->requested_amount,
+                (float) $model->interest_rate,
+                (int) $model->term_months,
+            ),
         ]);
     }
 

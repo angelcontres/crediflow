@@ -16,12 +16,19 @@
             </p>
         </div>
 
-        <a href="{{ route('tenant.applications.create', $tenant) }}"
-           class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 hover:shadow transition"
-           style="background-color: {{ $tenant->primary_color }}">
-            <span class="text-base leading-none">+</span>
-            <span>Nueva Solicitud</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('tenant.export', array_filter(['tenant' => $tenant, 'status' => $selectedStatus, 'q' => ($searchQuery ?? '') !== '' ? $searchQuery : null])) }}"
+               class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs transition">
+                <span>↓</span>
+                <span>Exportar CSV</span>
+            </a>
+            <a href="{{ route('tenant.applications.create', $tenant) }}"
+               class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 hover:shadow transition"
+               style="background-color: {{ $tenant->primary_color }}">
+                <span class="text-base leading-none">+</span>
+                <span>Nueva Solicitud</span>
+            </a>
+        </div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

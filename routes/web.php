@@ -12,6 +12,7 @@ Route::prefix('t/{tenant}')
     ->name('tenant.')
     ->group(function (): void {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/export', [DashboardController::class, 'export'])->name('export');
 
         Route::get('/applications/create', [LoanApplicationController::class, 'create'])->name('applications.create');
         Route::post('/applications', [LoanApplicationController::class, 'store'])->name('applications.store');
