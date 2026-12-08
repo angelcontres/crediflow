@@ -18,6 +18,7 @@ use App\Services\LoanWorkflowService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -26,8 +27,7 @@ class LoanApplicationController extends Controller
     public function __construct(
         private readonly LoanWorkflowService $workflow,
         private readonly TenantContext $tenantContext,
-    ) {
-    }
+    ) {}
 
     public function create(Tenant $tenant): View
     {
@@ -46,36 +46,6 @@ class LoanApplicationController extends Controller
         $activeTenant = $this->tenantContext->get() ?? $tenant;
         $applicantMode = $request->input('applicant_mode', 'existing');
 
-        if ($applicantMode === 'new') {
-            $applicantData = $request->validate([
-                'document_number' => [
-                    'required',
-                    'string',
-                    'max:40',
-                    Rule::unique('applicants', 'document_number')->where(fn ($q) => $q->where('tenant_id', $activeTenant->id)),
-                ],
-                'full_name' => ['required', 'string', 'max:255'],
-                'email' => ['required', 'email', 'max:255'],
-                'phone' => ['nullable', 'string', 'max:40'],
-                'monthly_income' => ['required', 'numeric', 'min:100'],
-                'monthly_expenses' => ['required', 'numeric', 'min:0'],
-                'employment_type' => ['required', 'string', Rule::in(['formal', 'dependiente', 'independiente', 'informal'])],
-                'credit_history_months' => ['required', 'integer', 'min:0', 'max:600'],
-            ]);
-
-            $applicant = Applicant::create($applicantData);
-            $applicantId = $applicant->id;
-        } else {
-            $existing = $request->validate([
-                'applicant_id' => [
-                    'required',
-                    'integer',
-                    Rule::exists('applicants', 'id')->where(fn ($q) => $q->where('tenant_id', $activeTenant->id)),
-                ],
-            ]);
-            $applicantId = (int) $existing['applicant_id'];
-        }
-
         $loanData = $request->validate([
             'credit_product_id' => [
                 'required',
@@ -87,9 +57,41 @@ class LoanApplicationController extends Controller
             'purpose' => ['required', 'string', 'max:255'],
         ]);
 
-        $loanData['applicant_id'] = $applicantId;
+        $application = DB::transaction(function () use ($request, $activeTenant, $applicantMode, $loanData) {
+            if ($applicantMode === 'new') {
+                $applicantData = $request->validate([
+                    'document_number' => [
+                        'required',
+                        'string',
+                        'max:40',
+                        Rule::unique('applicants', 'document_number')->where(fn ($q) => $q->where('tenant_id', $activeTenant->id)),
+                    ],
+                    'full_name' => ['required', 'string', 'max:255'],
+                    'email' => ['required', 'email', 'max:255'],
+                    'phone' => ['nullable', 'string', 'max:40'],
+                    'monthly_income' => ['required', 'numeric', 'min:100'],
+                    'monthly_expenses' => ['required', 'numeric', 'min:0'],
+                    'employment_type' => ['required', 'string', Rule::in(['formal', 'dependiente', 'independiente', 'informal'])],
+                    'credit_history_months' => ['required', 'integer', 'min:0', 'max:600'],
+                ]);
 
-        $application = $this->workflow->createApplication($activeTenant, $loanData, $request->user());
+                $applicant = Applicant::create($applicantData);
+                $applicantId = $applicant->id;
+            } else {
+                $existing = $request->validate([
+                    'applicant_id' => [
+                        'required',
+                        'integer',
+                        Rule::exists('applicants', 'id')->where(fn ($q) => $q->where('tenant_id', $activeTenant->id)),
+                    ],
+                ]);
+                $applicantId = (int) $existing['applicant_id'];
+            }
+
+            $loanData['applicant_id'] = $applicantId;
+
+            return $this->workflow->createApplication($activeTenant, $loanData, $request->user());
+        });
 
         if ($request->boolean('evaluate_sync')) {
             EvaluateLoanRiskJob::dispatchSync($application->id, $activeTenant->id);
