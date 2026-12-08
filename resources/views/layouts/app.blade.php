@@ -63,8 +63,13 @@
 
 <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
     @if(session('success'))
-        <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between">
-            <span>{{ session('success') }}</span>
+        <div id="flash-success" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white text-xs font-bold">✓</span>
+                <span>{{ session('success') }}</span>
+            </div>
+            <button type="button" onclick="document.getElementById('flash-success').remove()"
+                    class="text-emerald-600 hover:text-emerald-900 font-bold text-base leading-none px-1" aria-label="Cerrar">×</button>
         </div>
     @endif
 

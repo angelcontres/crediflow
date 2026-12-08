@@ -29,6 +29,54 @@
         @endif
     </div>
 
+    @php
+        $pipelineSteps = [
+            \App\Enums\LoanStatus::SUBMITTED,
+            \App\Enums\LoanStatus::SCORING,
+            \App\Enums\LoanStatus::UNDER_REVIEW,
+            \App\Enums\LoanStatus::APPROVED,
+            \App\Enums\LoanStatus::DISBURSED,
+        ];
+        $statusOrder = [
+            'submitted' => 0,
+            'scoring' => 1,
+            'under_review' => 2,
+            'needs_info' => 2,
+            'pending_approval' => 2,
+            'approved' => 3,
+            'disbursed' => 4,
+            'rejected' => -1,
+            'cancelled' => -1,
+        ];
+        $currentStepIndex = $statusOrder[$application->status->value] ?? 0;
+        $verifiedDocsCount = $application->documents->where('status', \App\Enums\DocumentStatus::VERIFIED)->count();
+        $rejectedDocsCount = $application->documents->where('status', \App\Enums\DocumentStatus::REJECTED)->count();
+        $totalDocsCount = $application->documents->count();
+    @endphp
+
+    <div class="mb-6 bg-white rounded-2xl border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            @foreach($pipelineSteps as $idx => $step)
+                @php
+                    $isDone = $currentStepIndex > $idx || ($application->status === \App\Enums\LoanStatus::DISBURSED && $idx === 4);
+                    $isCurrent = $currentStepIndex === $idx && ! $application->status->isTerminal();
+                @endphp
+                <div class="flex items-center gap-2 {{ $idx < count($pipelineSteps) - 1 ? 'flex-1 min-w-[120px]' : '' }}">
+                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold {{ $isDone ? 'bg-emerald-600 text-white' : ($isCurrent ? 'text-white' : 'bg-slate-100 text-slate-500') }}"
+                          style="{{ $isCurrent ? 'background-color: '.$tenant->primary_color : '' }}">
+                        {{ $isDone ? '✓' : $idx + 1 }}
+                    </span>
+                    <span class="font-semibold {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">
+                        {{ $step->label() }}
+                    </span>
+                    @if($idx < count($pipelineSteps) - 1)
+                        <div class="hidden sm:block flex-1 h-0.5 {{ $isDone ? 'bg-emerald-500' : 'bg-slate-200' }} mx-2"></div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
             {{-- Financial summary --}}
@@ -129,7 +177,19 @@
 
             {{-- Document Checklist --}}
             <div class="bg-white rounded-2xl border border-slate-200 p-6">
-                <h2 class="text-base font-semibold text-slate-900 mb-4">Expediente Documental</h2>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 class="text-base font-semibold text-slate-900">Expediente Documental</h2>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                        {{ $verifiedDocsCount }}/{{ $totalDocsCount }} verificados
+                    </span>
+                </div>
+
+                @if($rejectedDocsCount > 0)
+                    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                        Hay <strong>{{ $rejectedDocsCount }}</strong> documento(s) rechazado(s). La aprobación está bloqueada hasta que sean verificados nuevamente.
+                    </div>
+                @endif
+
                 <div class="space-y-3">
                     @foreach($application->documents as $doc)
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200">
@@ -147,22 +207,24 @@
                             </div>
 
                             @if(! $application->status->isTerminal())
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <form method="POST" action="{{ route('tenant.applications.documents.update', [$tenant, $application->id, $doc->id]) }}">
                                         @csrf
                                         <input type="hidden" name="status" value="verified">
                                         <button type="submit"
                                                 class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
-                                            Verificar
+                                            ✓ Verificar
                                         </button>
                                     </form>
-                                    <form method="POST" action="{{ route('tenant.applications.documents.update', [$tenant, $application->id, $doc->id]) }}">
+                                    <form method="POST" action="{{ route('tenant.applications.documents.update', [$tenant, $application->id, $doc->id]) }}" class="flex items-center gap-1.5">
                                         @csrf
                                         <input type="hidden" name="status" value="rejected">
-                                        <input type="hidden" name="notes" value="Requiere documento actualizado o legible.">
+                                        <input type="text" name="notes" value="Requiere documento actualizado o legible."
+                                               aria-label="Motivo de rechazo"
+                                               class="hidden sm:block w-44 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700">
                                         <button type="submit"
                                                 class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200">
-                                            Rechazar
+                                            ✕ Rechazar
                                         </button>
                                     </form>
                                 </div>
@@ -216,8 +278,16 @@
                                 <div class="flex flex-wrap gap-2">
                                     @foreach($allowedTransitions as $nextStatus)
                                         @if($nextStatus !== \App\Enums\LoanStatus::DISBURSED)
+                                            @php
+                                                $btnClasses = match($nextStatus) {
+                                                    \App\Enums\LoanStatus::APPROVED => 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800',
+                                                    \App\Enums\LoanStatus::REJECTED, \App\Enums\LoanStatus::CANCELLED => 'border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800',
+                                                    \App\Enums\LoanStatus::NEEDS_INFO => 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800',
+                                                    default => 'border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800',
+                                                };
+                                            @endphp
                                             <button type="submit" name="to_status" value="{{ $nextStatus->value }}"
-                                                    class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800">
+                                                    class="px-4 py-2 rounded-xl text-xs font-semibold border {{ $btnClasses }}">
                                                 Pasar a: {{ $nextStatus->label() }}
                                             </button>
                                         @endif

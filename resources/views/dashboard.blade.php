@@ -114,8 +114,22 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-10 text-center text-slate-500">
-                            No hay solicitudes registradas para este filtro.
+                        <td colspan="7" class="px-5 py-12 text-center">
+                            <p class="text-sm font-medium text-slate-700">No hay solicitudes registradas para este filtro.</p>
+                            <p class="text-xs text-slate-500 mt-1">Puedes limpiar el filtro o registrar una nueva solicitud en este tenant.</p>
+                            <div class="mt-4 flex items-center justify-center gap-3">
+                                @if($selectedStatus !== null)
+                                    <a href="{{ route('tenant.dashboard', $tenant) }}"
+                                       class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100">
+                                        Ver todas
+                                    </a>
+                                @endif
+                                <a href="{{ route('tenant.applications.create', $tenant) }}"
+                                   class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white hover:opacity-90"
+                                   style="background-color: {{ $tenant->primary_color }}">
+                                    + Nueva Solicitud
+                                </a>
+                            </div>
                         </td>
                     </tr>
                 @endforelse

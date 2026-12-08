@@ -103,9 +103,16 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div class="sm:col-span-3">
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Producto financiero</label>
-                    <select name="credit_product_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <select id="credit_product_id" name="credit_product_id" onchange="updateLoanPreview()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                         @foreach($products as $product)
-                            <option value="{{ $product->id }}" {{ (string) old('credit_product_id') === (string) $product->id ? 'selected' : '' }}>
+                            <option value="{{ $product->id }}"
+                                    data-min-amount="{{ $product->min_amount }}"
+                                    data-max-amount="{{ $product->max_amount }}"
+                                    data-min-term="{{ $product->min_term_months }}"
+                                    data-max-term="{{ $product->max_term_months }}"
+                                    data-rate="{{ $product->annual_interest_rate }}"
+                                    {{ (string) old('credit_product_id') === (string) $product->id ? 'selected' : '' }}>
                                 {{ $product->name }} ({{ $product->code }}) — ${{ number_format((float) $product->min_amount) }} a ${{ number_format((float) $product->max_amount) }} · {{ $product->annual_interest_rate }}% anual · {{ $product->min_term_months }}-{{ $product->max_term_months }} meses
                             </option>
                         @endforeach
@@ -114,14 +121,24 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Monto solicitado ($)</label>
-                    <input type="number" step="0.01" name="requested_amount" value="{{ old('requested_amount', '500') }}" required
+                    <input id="requested_amount" type="number" step="0.01" name="requested_amount" value="{{ old('requested_amount', '500') }}" required
+                           oninput="updateLoanPreview()"
                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <p id="amount-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Plazo (meses)</label>
-                    <input type="number" name="term_months" value="{{ old('term_months', '12') }}" required
+                    <input id="term_months" type="number" name="term_months" value="{{ old('term_months', '12') }}" required
+                           oninput="updateLoanPreview()"
                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <p id="term-range-hint" class="text-[11px] text-slate-500 mt-1"></p>
+                </div>
+
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col justify-center">
+                    <span class="text-[11px] font-medium text-slate-500">Cuota mensual estimada</span>
+                    <span id="estimated-payment-preview" class="text-lg font-extrabold text-slate-900 mt-0.5">$0.00</span>
+                    <span id="preview-rate-label" class="text-[11px] text-slate-500">Amortización francesa</span>
                 </div>
 
                 <div class="sm:col-span-3">
@@ -158,8 +175,57 @@
 
     <script>
         function toggleApplicantMode(mode) {
-            document.getElementById('existing-applicant-box').classList.toggle('hidden', mode === 'new');
-            document.getElementById('new-applicant-box').classList.toggle('hidden', mode !== 'new');
+            const existingBox = document.getElementById('existing-applicant-box');
+            const newBox = document.getElementById('new-applicant-box');
+            existingBox.classList.toggle('hidden', mode === 'new');
+            newBox.classList.toggle('hidden', mode !== 'new');
+
+            ['full_name', 'document_number', 'email', 'monthly_income', 'monthly_expenses', 'credit_history_months'].forEach((name) => {
+                const input = newBox.querySelector(`[name="${name}"]`);
+                if (input) input.required = (mode === 'new');
+            });
         }
+
+        function updateLoanPreview() {
+            const select = document.getElementById('credit_product_id');
+            const option = select?.options[select.selectedIndex];
+            if (!option) return;
+
+            const minAmount = parseFloat(option.dataset.minAmount || '1');
+            const maxAmount = parseFloat(option.dataset.maxAmount || '100000');
+            const minTerm = parseInt(option.dataset.minTerm || '1', 10);
+            const maxTerm = parseInt(option.dataset.maxTerm || '120', 10);
+            const annualRate = parseFloat(option.dataset.rate || '0');
+
+            const amountInput = document.getElementById('requested_amount');
+            const termInput = document.getElementById('term_months');
+            amountInput.min = minAmount;
+            amountInput.max = maxAmount;
+            termInput.min = minTerm;
+            termInput.max = maxTerm;
+
+            document.getElementById('amount-range-hint').textContent = `Rango: $${minAmount.toLocaleString()} – $${maxAmount.toLocaleString()}`;
+            document.getElementById('term-range-hint').textContent = `Rango: ${minTerm} – ${maxTerm} meses`;
+            document.getElementById('preview-rate-label').textContent = `Tasa ${annualRate}% anual · Amortización francesa`;
+
+            const p = parseFloat(amountInput.value || '0');
+            const n = parseInt(termInput.value || '0', 10);
+            const previewEl = document.getElementById('estimated-payment-preview');
+
+            if (p <= 0 || n <= 0) {
+                previewEl.textContent = '$0.00';
+                return;
+            }
+
+            const r = (annualRate / 100) / 12;
+            const payment = r === 0 ? (p / n) : (p * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+            previewEl.textContent = `$${payment.toFixed(2)}/mes`;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const checkedMode = document.querySelector('input[name="applicant_mode"]:checked')?.value || 'existing';
+            toggleApplicantMode(checkedMode);
+            updateLoanPreview();
+        });
     </script>
 @endsection
