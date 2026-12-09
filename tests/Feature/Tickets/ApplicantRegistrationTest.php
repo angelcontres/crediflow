@@ -23,7 +23,7 @@ class ApplicantRegistrationTest extends TestCase
     {
         $rayo = Tenant::where('slug', 'fintech-rayo')->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/applicants')
             ->assertOk()
             ->assertJsonPath('data.0.tenant_id', $rayo->id);
@@ -40,19 +40,19 @@ class ApplicantRegistrationTest extends TestCase
         ];
 
         // Create in fintech-rayo -> 201
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applicants', $payload)
             ->assertCreated()
             ->assertJsonPath('data.document_number', 'DOC-999999');
 
         // Duplicate in fintech-rayo -> 422
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applicants', $payload)
             ->assertStatus(422)
             ->assertJsonValidationErrors(['document_number']);
 
         // Same document_number in cooperativa-andes -> 201
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->postJson('/api/v1/applicants', $payload)
             ->assertCreated()
             ->assertJsonPath('data.document_number', 'DOC-999999');

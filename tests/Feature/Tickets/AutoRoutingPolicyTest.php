@@ -51,7 +51,7 @@ class AutoRoutingPolicyTest extends TestCase
             'credit_history_months' => 2,
         ]);
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $lowApplicant->id,
                 'credit_product_id' => $product->id,
@@ -76,7 +76,7 @@ class AutoRoutingPolicyTest extends TestCase
         ]);
 
         // 2. Score >= 520 and amount > 600 -> pending_approval
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $highApplicant->id,
                 'credit_product_id' => $product->id,
@@ -89,7 +89,7 @@ class AutoRoutingPolicyTest extends TestCase
             ->assertJsonPath('data.status', LoanStatus::PENDING_APPROVAL->value);
 
         // 3. Score >= 520 and amount <= 600 -> under_review
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $highApplicant->id,
                 'credit_product_id' => $product->id,

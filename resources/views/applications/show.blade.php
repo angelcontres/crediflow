@@ -17,17 +17,85 @@
             <p class="text-sm text-slate-600 mt-1">{{ $application->purpose }}</p>
         </div>
 
-        @if($application->status === \App\Enums\LoanStatus::SUBMITTED)
-            <form method="POST" action="{{ route('tenant.applications.evaluate', [$tenant, $application->id]) }}">
-                @csrf
-                <button type="submit"
-                        class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-90"
-                        style="background-color: {{ $tenant->primary_color }}">
-                    Ejecutar Scoring Ahora
+        <div class="flex flex-wrap items-center gap-2">
+            @if($application->status === \App\Enums\LoanStatus::SUBMITTED)
+                <form method="POST" action="{{ route('tenant.applications.evaluate', [$tenant, $application->id]) }}">
+                    @csrf
+                    <button type="submit"
+                            class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-90 cursor-pointer"
+                            style="background-color: {{ $tenant->primary_color }}">
+                        Ejecutar Scoring Ahora
+                    </button>
+                </form>
+            @endif
+            @if($application->status === \App\Enums\LoanStatus::DISBURSED)
+                <a href="{{ route('receipt.show', $application->reference_code) }}" target="_blank"
+                   class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+                    Comprobante PDF ↗
+                </a>
+                @if($application->payments->count() < $application->term_months)
+                    <form method="POST" action="{{ route('tenant.applications.payments.store', [$tenant, $application->id]) }}">
+                        @csrf
+                        <button type="submit"
+                                class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-90 cursor-pointer"
+                                style="background-color: {{ $tenant->primary_color }}">
+                            Registrar Cuota #{{ $application->payments->count() + 1 }}
+                        </button>
+                    </form>
+                @endif
+            @endif
+            @if(! $application->status->isTerminal())
+                <button type="button"
+                        onclick="document.getElementById('edit-application-modal').classList.remove('hidden')"
+                        class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    Editar
                 </button>
-            </form>
-        @endif
+            @endif
+            @if($application->status !== \App\Enums\LoanStatus::DISBURSED && auth()->user()?->canApproveOrDisburse())
+                <form method="POST"
+                      action="{{ route('tenant.applications.destroy', [$tenant, $application->id]) }}"
+                      onsubmit="return confirm('¿Eliminar la solicitud {{ $application->reference_code }}?');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit"
+                            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer">
+                        Eliminar
+                    </button>
+                </form>
+            @endif
+        </div>
     </div>
+
+    @if(! $application->status->isTerminal())
+        <div id="edit-application-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs">
+            <div class="w-full max-w-md bg-white rounded-2xl border border-zinc-200 shadow-2xl p-6">
+                <div class="flex items-center justify-between pb-3 border-b border-zinc-200">
+                    <h2 class="text-lg font-bold text-zinc-900">Editar Solicitud {{ $application->reference_code }}</h2>
+                    <button type="button" onclick="document.getElementById('edit-application-modal').classList.add('hidden')" class="text-zinc-400 hover:text-zinc-700 text-xl font-bold cursor-pointer">×</button>
+                </div>
+                <form method="POST" action="{{ route('tenant.applications.update', [$tenant, $application->id]) }}" class="mt-4 space-y-3.5">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 mb-1">Monto solicitado (USD)</label>
+                        <input type="number" step="0.01" name="requested_amount" value="{{ $application->requested_amount }}" required class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-300 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 mb-1">Plazo (meses)</label>
+                        <input type="number" name="term_months" value="{{ $application->term_months }}" required class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-300 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 mb-1">Propósito</label>
+                        <input type="text" name="purpose" value="{{ $application->purpose }}" required class="w-full min-h-[42px] px-3 rounded-xl border border-zinc-300 text-sm">
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('edit-application-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold border border-zinc-300 text-zinc-700 cursor-pointer">Cancelar</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white cursor-pointer" style="background-color: {{ $tenant->primary_color }}">Guardar Cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
     @php
         $pipelineSteps = [

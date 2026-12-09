@@ -37,7 +37,7 @@ class LoanWorkflowTest extends TestCase
             ->where('code', 'RAYO-EXP')
             ->firstOrFail();
 
-        $response = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $response = $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $applicant->id,
                 'credit_product_id' => $product->id,
@@ -71,7 +71,7 @@ class LoanWorkflowTest extends TestCase
             ->firstOrFail();
 
         // Create and run sync scoring
-        $create = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $create = $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $applicant->id,
                 'credit_product_id' => $product->id,
@@ -88,7 +88,7 @@ class LoanWorkflowTest extends TestCase
         $this->assertNotNull($create->json('data.risk_score'));
 
         // Invalid transition: UNDER_REVIEW -> DISBURSED directly must fail (422)
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$appId}/transition", [
                 'to_status' => LoanStatus::DISBURSED->value,
             ])
@@ -101,7 +101,7 @@ class LoanWorkflowTest extends TestCase
             $workflow->verifyDocument($doc, DocumentStatus::VERIFIED);
         }
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$appId}/transition", [
                 'to_status' => LoanStatus::APPROVED->value,
                 'comment' => 'Documentación completa y aprobada.',
@@ -110,7 +110,7 @@ class LoanWorkflowTest extends TestCase
             ->assertJsonPath('data.status', LoanStatus::APPROVED->value);
 
         // Atomic disbursement succeeds once
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$appId}/disburse", [
                 'channel' => 'transferencia_inmediata',
                 'destination_account' => 'CTA-99887766',
@@ -118,7 +118,7 @@ class LoanWorkflowTest extends TestCase
             ->assertCreated();
 
         // Double disbursement attempt must fail
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$appId}/disburse", [
                 'channel' => 'transferencia_inmediata',
                 'destination_account' => 'CTA-99887766',

@@ -20,9 +20,9 @@ enum RiskTier: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::LOW => 'bg-emerald-50 text-emerald-700 ring-emerald-300',
-            self::MEDIUM => 'bg-amber-50 text-amber-800 ring-amber-300',
-            self::HIGH => 'bg-rose-50 text-rose-700 ring-rose-300',
+            self::LOW => 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/35',
+            self::MEDIUM => 'bg-amber-500/15 text-amber-300 ring-amber-500/35',
+            self::HIGH => 'bg-rose-500/15 text-rose-300 ring-rose-500/35',
         };
     }
 }

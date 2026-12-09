@@ -39,7 +39,7 @@ class StateMachineTransitionTest extends TestCase
             ->firstOrFail();
 
         // Illegal jump -> 422
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::DISBURSED->value,
             ])
@@ -47,7 +47,7 @@ class StateMachineTransitionTest extends TestCase
             ->assertJsonValidationErrors(['status']);
 
         // Valid transition -> 200
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::APPROVED->value,
                 'comment' => 'Aprobado en comité',

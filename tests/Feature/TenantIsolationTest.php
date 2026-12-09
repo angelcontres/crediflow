@@ -28,7 +28,7 @@ class TenantIsolationTest extends TestCase
             ->where('tenant_id', $rayo->id)
             ->firstOrFail();
 
-        $responseRayo = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $responseRayo = $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/applications');
 
         $responseRayo->assertOk()
@@ -38,7 +38,7 @@ class TenantIsolationTest extends TestCase
             $this->assertSame($rayo->id, $item['tenant_id']);
         }
 
-        $responseAndes = $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $responseAndes = $this->actingAsTenant('cooperativa-andes')
             ->getJson('/api/v1/applications');
 
         $responseAndes->assertOk();
@@ -46,7 +46,7 @@ class TenantIsolationTest extends TestCase
             $this->assertSame($andes->id, $item['tenant_id']);
         }
 
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->getJson("/api/v1/applications/{$rayoApplication->id}")
             ->assertNotFound();
     }
@@ -75,8 +75,12 @@ class TenantIsolationTest extends TestCase
 
     public function test_missing_or_invalid_tenant_returns_404_json(): void
     {
-        $this->getJson('/api/v1/applications')->assertNotFound();
-        $this->withHeaders(['X-Tenant' => 'no-existe'])
+        // Unauthenticated requests are rejected at Layer 1 (401 Unauthorized)
+        $this->getJson('/api/v1/applications')->assertUnauthorized();
+
+        // Authenticated requests targeting a non-existent tenant return 404
+        $this->actingAsTenant('fintech-rayo')
+            ->withHeaders(['X-Tenant' => 'no-existe'])
             ->getJson('/api/v1/applications')
             ->assertNotFound();
     }

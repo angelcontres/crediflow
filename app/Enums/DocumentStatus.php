@@ -20,9 +20,9 @@ enum DocumentStatus: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::PENDING => 'bg-slate-100 text-slate-700 ring-slate-300',
-            self::VERIFIED => 'bg-emerald-50 text-emerald-700 ring-emerald-300',
-            self::REJECTED => 'bg-rose-50 text-rose-700 ring-rose-300',
+            self::PENDING => 'bg-amber-500/15 text-amber-300 ring-amber-500/35',
+            self::VERIFIED => 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/35',
+            self::REJECTED => 'bg-rose-500/15 text-rose-300 ring-rose-500/35',
         };
     }
 }

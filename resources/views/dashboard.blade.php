@@ -70,6 +70,33 @@
         </div>
     </div>
 
+    {{-- Interactive Chart.js Analytics Row --}}
+    @if(isset($analytics))
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-8">
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 font-semibold">Embudo de Originación</h2>
+                    <span class="text-[10px] font-mono text-emerald-400">PIPELINE</span>
+                </div>
+                <div class="h-48"><canvas id="chart-funnel"></canvas></div>
+            </div>
+            <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/90 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 font-semibold">Riesgo (Tiers)</h2>
+                    <span class="text-[10px] font-mono text-sky-400">SCORING</span>
+                </div>
+                <div class="h-48 flex items-center justify-center"><canvas id="chart-risk"></canvas></div>
+            </div>
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 font-semibold">Volumen por Producto (USD)</h2>
+                    <span class="text-[10px] font-mono text-purple-400">CARTERA</span>
+                </div>
+                <div class="h-48"><canvas id="chart-products"></canvas></div>
+            </div>
+        </div>
+    @endif
+
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
         <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('tenant.dashboard', array_filter(['tenant' => $tenant, 'q' => ($searchQuery ?? '') !== '' ? $searchQuery : null])) }}"
@@ -200,3 +227,87 @@
         @endif
     </div>
 @endsection
+
+@push('scripts')
+@if(isset($analytics))
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    (function initDashboardCharts() {
+        if (typeof Chart === 'undefined') return;
+        const analytics = @json($analytics);
+        const accent = "{{ $tenant->primary_color }}";
+        Chart.defaults.color = '#9ca3af';
+        Chart.defaults.borderColor = 'rgba(63, 63, 70, 0.35)';
+        Chart.defaults.font.family = "'JetBrains Mono', monospace";
+        Chart.defaults.font.size = 11;
+
+        const funnelCtx = document.getElementById('chart-funnel');
+        if (funnelCtx) {
+            new Chart(funnelCtx, {
+                type: 'bar',
+                data: {
+                    labels: analytics.funnel.labels,
+                    datasets: [{
+                        data: analytics.funnel.values,
+                        backgroundColor: ['#71717a', '#38bdf8', '#a855f7', '#34d399', '#14b8a6', '#fb7185'],
+                        borderRadius: 6,
+                        maxBarThickness: 28,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        const riskCtx = document.getElementById('chart-risk');
+        if (riskCtx) {
+            new Chart(riskCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: analytics.risk.labels,
+                    datasets: [{
+                        data: analytics.risk.values,
+                        backgroundColor: ['#34d399', '#fbbf24', '#fb7185'],
+                        borderColor: '#0c0d12',
+                        borderWidth: 3,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10 } } }
+                }
+            });
+        }
+
+        const prodCtx = document.getElementById('chart-products');
+        if (prodCtx) {
+            new Chart(prodCtx, {
+                type: 'bar',
+                data: {
+                    labels: analytics.products.labels,
+                    datasets: [{
+                        data: analytics.products.values,
+                        backgroundColor: accent,
+                        borderRadius: 6,
+                        maxBarThickness: 30,
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true } }
+                }
+            });
+        }
+    })();
+</script>
+@endif
+@endpush

@@ -49,7 +49,7 @@ class LoanOriginationTest extends TestCase
             ->firstOrFail();
 
         // Out-of-range amount
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $rayoApplicant->id,
                 'credit_product_id' => $product->id,
@@ -61,7 +61,7 @@ class LoanOriginationTest extends TestCase
             ->assertJsonValidationErrors(['requested_amount']);
 
         // Out-of-range term
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $rayoApplicant->id,
                 'credit_product_id' => $product->id,
@@ -73,7 +73,7 @@ class LoanOriginationTest extends TestCase
             ->assertJsonValidationErrors(['term_months']);
 
         // Cross-tenant applicant_id
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $andesApplicant->id,
                 'credit_product_id' => $product->id,
@@ -99,7 +99,7 @@ class LoanOriginationTest extends TestCase
             ->where('code', 'RAYO-EXP')
             ->firstOrFail();
 
-        $response = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $response = $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $applicant->id,
                 'credit_product_id' => $product->id,

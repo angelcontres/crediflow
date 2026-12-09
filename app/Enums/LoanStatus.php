@@ -32,15 +32,15 @@ enum LoanStatus: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::SUBMITTED => 'bg-slate-100 text-slate-700 ring-slate-300',
-            self::SCORING => 'bg-indigo-50 text-indigo-700 ring-indigo-300',
-            self::UNDER_REVIEW => 'bg-sky-50 text-sky-700 ring-sky-300',
-            self::NEEDS_INFO => 'bg-amber-50 text-amber-800 ring-amber-300',
-            self::PENDING_APPROVAL => 'bg-purple-50 text-purple-700 ring-purple-300',
-            self::APPROVED => 'bg-emerald-50 text-emerald-700 ring-emerald-300',
-            self::DISBURSED => 'bg-teal-100 text-teal-800 ring-teal-400',
-            self::REJECTED => 'bg-rose-50 text-rose-700 ring-rose-300',
-            self::CANCELLED => 'bg-zinc-100 text-zinc-600 ring-zinc-300',
+            self::SUBMITTED => 'bg-zinc-800/90 text-zinc-200 ring-zinc-700',
+            self::SCORING => 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/35',
+            self::UNDER_REVIEW => 'bg-sky-500/15 text-sky-300 ring-sky-500/35',
+            self::NEEDS_INFO => 'bg-amber-500/15 text-amber-300 ring-amber-500/35',
+            self::PENDING_APPROVAL => 'bg-purple-500/15 text-purple-300 ring-purple-500/35',
+            self::APPROVED => 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/35',
+            self::DISBURSED => 'bg-teal-500/15 text-teal-300 ring-teal-500/35',
+            self::REJECTED => 'bg-rose-500/15 text-rose-300 ring-rose-500/35',
+            self::CANCELLED => 'bg-zinc-800/80 text-zinc-400 ring-zinc-700',
         };
     }
 

@@ -248,6 +248,18 @@ class DatabaseSeeder extends Seeder
                 }
             }
         }
+
+        // Standalone client user (no tenant) linked to demo applicant Camila Mendoza
+        User::withoutGlobalScopes()->updateOrCreate(
+            ['email' => 'cliente@crediflow.test'],
+            [
+                'tenant_id' => null,
+                'name' => 'Camila Mendoza',
+                'document_number' => '17234011201',
+                'role' => UserRole::CLIENT,
+                'password' => Hash::make('password'),
+            ],
+        );
     }
 
     private function seedLogsForStatus(

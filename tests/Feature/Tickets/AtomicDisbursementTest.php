@@ -5,6 +5,7 @@ namespace Tests\Feature\Tickets;
 use App\Enums\LoanStatus;
 use App\Models\LoanApplication;
 use App\Models\Tenant;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -29,7 +30,7 @@ class AtomicDisbursementTest extends TestCase
             ->where('status', LoanStatus::UNDER_REVIEW->value)
             ->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$underReview->id}/disburse", [
                 'channel' => 'ach',
                 'destination_account' => 'CTA-111222',
@@ -44,7 +45,7 @@ class AtomicDisbursementTest extends TestCase
             ->firstOrFail();
 
         // Invalid channel -> 422
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$approved->id}/disburse", [
                 'channel' => 'cripto_no_valido',
                 'destination_account' => 'CTA-111222',
@@ -52,7 +53,7 @@ class AtomicDisbursementTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['channel']);
 
-        $disburse = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $disburse = $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$approved->id}/disburse", [
                 'channel' => 'billetera_digital',
                 'destination_account' => 'WALLET-9988',
@@ -63,7 +64,7 @@ class AtomicDisbursementTest extends TestCase
         $this->assertSame(LoanStatus::DISBURSED, $approved->fresh()->status);
 
         // Second disbursement attempt -> 422
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$approved->id}/disburse", [
                 'channel' => 'billetera_digital',
                 'destination_account' => 'WALLET-9988',
@@ -74,12 +75,17 @@ class AtomicDisbursementTest extends TestCase
     public function test_web_disbursement_redirects_with_transaction_reference(): void
     {
         $tenant = Tenant::where('slug', 'cooperativa-andes')->firstOrFail();
+        $admin = User::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('role', 'admin')
+            ->firstOrFail();
+
         $approved = LoanApplication::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
             ->where('status', LoanStatus::APPROVED->value)
             ->firstOrFail();
 
-        $this->post("/t/cooperativa-andes/applications/{$approved->id}/disburse", [
+        $this->actingAs($admin)->post("/t/cooperativa-andes/applications/{$approved->id}/disburse", [
             'channel' => 'transferencia_inmediata',
             'destination_account' => 'ANDES-001122',
         ])

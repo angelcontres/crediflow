@@ -47,7 +47,7 @@ class SetupDomainIntegrityTest extends TestCase
 
         $this->assertCount(3, RiskTier::cases());
         $this->assertCount(3, DocumentStatus::cases());
-        $this->assertCount(3, UserRole::cases());
+        $this->assertCount(4, UserRole::cases());
     }
 
     public function test_database_seeder_populates_three_active_tenants(): void

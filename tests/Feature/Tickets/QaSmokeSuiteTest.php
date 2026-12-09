@@ -37,22 +37,22 @@ class QaSmokeSuiteTest extends TestCase
                 ->assertOk()
                 ->assertHeader('X-Response-Time-Ms');
 
-            $this->withHeaders(['X-Tenant' => $slug])
+            $this->actingAsTenant($slug)
                 ->getJson('/api/v1/products')
                 ->assertOk()
                 ->assertHeader('X-Response-Time-Ms');
 
-            $this->withHeaders(['X-Tenant' => $slug])
+            $this->actingAsTenant($slug)
                 ->getJson('/api/v1/applicants')
                 ->assertOk()
                 ->assertHeader('X-Response-Time-Ms');
 
-            $this->withHeaders(['X-Tenant' => $slug])
+            $this->actingAsTenant($slug)
                 ->getJson('/api/v1/applications')
                 ->assertOk()
                 ->assertHeader('X-Response-Time-Ms');
 
-            $this->withHeaders(['X-Tenant' => $slug])
+            $this->actingAsTenant($slug)
                 ->getJson('/api/v1/metrics')
                 ->assertOk()
                 ->assertHeader('X-Response-Time-Ms');

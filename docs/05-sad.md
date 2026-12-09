@@ -10,8 +10,9 @@
 
 ```mermaid
 flowchart LR
-    Analista["Analista / Supervisor / Admin<br/>(Navegador Web)"] -->|"HTTPS / MVC Blade<br/>/t/{tenant}"| CrediFlow["CrediFlow<br/>(Laravel 13 Backend)"]
-    Integrador["Sistema Externo / Cliente API<br/>(curl / Postman / App)"] -->|"REST JSON + Header X-Tenant<br/>/api/v1/*"| CrediFlow
+    Cliente["Cliente Final (Sin Tenant)<br/>(Navegador Web)"] -->|"HTTPS / Portal Personal<br/>/mi-cuenta, /solicitar, /seguimiento"| CrediFlow["CrediFlow<br/>(Laravel 13 Backend)"]
+    Analista["Analista / Supervisor / Admin<br/>(Navegador Web)"] -->|"HTTPS / Workspace Sidebar<br/>/t/{tenant}"| CrediFlow
+    Integrador["Sistema Externo / Cliente API<br/>(curl / Postman / App)"] -->|"REST JSON + Bearer Sanctum<br/>/api/v1/*"| CrediFlow
     CrediFlow -->|"SQL / Transacciones / Locks"| PG["PostgreSQL 16<br/>(Docker :5434)"]
 ```
 
@@ -44,8 +45,10 @@ flowchart TD
 ```mermaid
 flowchart TD
     Req["Petición HTTP (Web / API)"] --> Lat["MeasureLatency Middleware<br/>(Mide ms -> X-Response-Time-Ms)"]
-    Lat --> Res["ResolveTenant Middleware<br/>(Lee ruta / X-Tenant / query + Cache)"]
-    Res -->|"Set TenantContext"| Ctrl["Controllers (Web y Api)<br/>(Delgados + FormRequests)"]
+    Lat --> Auth["auth:sanctum / auth<br/>(Valida Bearer Token o Sesión -> 401)"]
+    Auth --> Res["ResolveTenant Middleware<br/>(Resuelve tenant desde token/ruta/header -> 403/404)"]
+    Res --> Rbac["EnsureUserHasRole Middleware (role:...)<br/>(Valida RBAC: admin/supervisor/analyst -> 403)"]
+    Rbac -->|"Set TenantContext"| Ctrl["Controllers (Web y Api)<br/>(CRUD Completo + Workflow)"]
     Ctrl --> Svc["Domain Services<br/>LoanWorkflowService & LoanCalculator"]
     Svc -->|"Aislamiento automático"| ORM["Eloquent ORM + BelongsToTenant<br/>(TenantScope -> WHERE tenant_id = ?)"]
     Svc -->|"Dispatch"| Job["EvaluateLoanRiskJob<br/>(Set & Clear TenantContext)"]
@@ -86,6 +89,7 @@ flowchart TD
 
 ## 7. Concurrencia, Integridad y Seguridad
 
+- **Autenticación Stateless + RBAC (3 Capas):** `auth:sanctum` valida tokens Bearer (`401`), `ResolveTenant` impide fugas cross-tenant (`403`/`404`) y `EnsureUserHasRole` restringe operaciones por rol (`client`, `analyst`, `supervisor`, `admin` → `403`).
 - **Transiciones y Desembolsos Atómicos:** `LoanWorkflowService::transition()` y `disburse()` usan `DB::transaction()` + `LoanApplication::lockForUpdate()->findOrFail(...)` para serializar cambios concurrentes sobre una misma solicitud.
 - **Doble Barrera Anti-Doble Desembolso:** validación de estado `APPROVED` + existencia previa + índice `UNIQUE(loan_application_id)` en la tabla `disbursements`.
 - **Validación Estrita de Entrada:** `FormRequest` dedicados validando rangos e integridad referencial dentro del mismo `tenant_id`.

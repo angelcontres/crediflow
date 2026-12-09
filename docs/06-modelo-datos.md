@@ -33,11 +33,23 @@ erDiagram
 
     USERS {
         bigint id PK
-        bigint tenant_id FK
+        bigint tenant_id FK "nullable (clientes sin tenant)"
         string name
         string email UK
-        string role
+        string document_number "nullable, indexed"
+        string role "client|analyst|supervisor|admin"
         string password
+    }
+
+    PERSONAL_ACCESS_TOKENS {
+        bigint id PK
+        string tokenable_type
+        bigint tokenable_id
+        string name
+        string token UK
+        text abilities
+        timestamp last_used_at
+        timestamp expires_at
     }
 
     APPLICANTS {

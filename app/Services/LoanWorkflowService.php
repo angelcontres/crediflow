@@ -10,6 +10,7 @@ use App\Models\ApplicationDocument;
 use App\Models\CreditProduct;
 use App\Models\Disbursement;
 use App\Models\LoanApplication;
+use App\Models\LoanPayment;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkflowLog;
@@ -123,6 +124,17 @@ class LoanWorkflowService
 
         $this->forgetMetricsCache($tenant->id);
 
+        try {
+            app(NotificationService::class)->notifyTenantStaff(
+                $tenant,
+                "Nueva solicitud {$application->reference_code}",
+                "Solicitud por \${$amount} a {$termMonths} meses recibida.",
+                "/t/{$tenant->slug}/applications/{$application->id}",
+                'info',
+            );
+        } catch (\Throwable) {
+        }
+
         if ($dispatchScoring) {
             EvaluateLoanRiskJob::dispatch($application->id, $tenant->id);
         }
@@ -190,6 +202,19 @@ class LoanWorkflowService
         });
 
         $this->forgetMetricsCache($updated->tenant_id);
+
+        if (in_array($toStatus, [LoanStatus::APPROVED, LoanStatus::REJECTED, LoanStatus::DISBURSED], true)) {
+            try {
+                $notifType = $toStatus === LoanStatus::REJECTED ? 'error' : 'success';
+                app(NotificationService::class)->notifyClientForApplication(
+                    $updated,
+                    "Solicitud {$updated->reference_code}: {$toStatus->label()}",
+                    $comment ?: "Tu solicitud ha cambiado al estado {$toStatus->label()}.",
+                    $notifType,
+                );
+            } catch (\Throwable) {
+            }
+        }
 
         return $updated->fresh(['applicant', 'creditProduct', 'documents', 'disbursement', 'workflowLogs']);
     }
@@ -273,6 +298,81 @@ class LoanWorkflowService
         $this->forgetMetricsCache($disbursement->tenant_id);
 
         return $disbursement->fresh(['loanApplication', 'processor']);
+    }
+
+    /**
+     * Atomically records the next unpaid installment payment for a disbursed loan.
+     */
+    public function recordInstallmentPayment(
+        LoanApplication $application,
+        string $paymentMethod = 'transferencia',
+        ?User $actor = null,
+    ): LoanPayment {
+        $payment = DB::transaction(function () use ($application, $paymentMethod, $actor): LoanPayment {
+            $locked = LoanApplication::withoutGlobalScopes()->lockForUpdate()->findOrFail($application->id);
+
+            if ($locked->status !== LoanStatus::DISBURSED) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Solo se pueden registrar pagos de cuotas para créditos desembolsados.',
+                ]);
+            }
+
+            $paidCount = LoanPayment::withoutGlobalScopes()
+                ->where('loan_application_id', $locked->id)
+                ->count();
+
+            $nextInstallment = $paidCount + 1;
+            if ($nextInstallment > (int) $locked->term_months) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Este microcrédito ya tiene todas sus cuotas completamente pagadas.',
+                ]);
+            }
+
+            $schedule = $this->calculator->amortizationSchedule(
+                (float) $locked->requested_amount,
+                (float) $locked->interest_rate,
+                (int) $locked->term_months,
+            );
+            $row = $schedule[$nextInstallment - 1] ?? null;
+
+            $now = now();
+            $refCode = 'PAY-'.$now->format('YmdHis').'-'.strtoupper(Str::random(5));
+
+            return LoanPayment::create([
+                'tenant_id' => $locked->tenant_id,
+                'loan_application_id' => $locked->id,
+                'installment_number' => $nextInstallment,
+                'amount' => $row['payment'] ?? $locked->estimated_monthly_payment,
+                'principal_amount' => $row['principal'] ?? $locked->estimated_monthly_payment,
+                'interest_amount' => $row['interest'] ?? 0,
+                'payment_method' => $paymentMethod,
+                'reference_code' => $refCode,
+                'paid_by' => $actor?->id,
+                'paid_at' => $now,
+            ]);
+        });
+
+        try {
+            $application->loadMissing('tenant');
+            app(NotificationService::class)->notifyClientForApplication(
+                $application,
+                "Pago de cuota #{$payment->installment_number} confirmado",
+                "Recibimos tu pago de \${$payment->amount} ({$payment->reference_code}) para {$application->reference_code}.",
+                'success',
+            );
+            if ($application->tenant) {
+                app(NotificationService::class)->notifyTenantStaff(
+                    $application->tenant,
+                    "Cuota #{$payment->installment_number} pagada ({$application->reference_code})",
+                    "Se registró un abono de \${$payment->amount} vía {$payment->payment_method}.",
+                    "/t/{$application->tenant->slug}/applications/{$application->id}",
+                    'success',
+                );
+            }
+        } catch (\Throwable) {
+        }
+
+        return $payment;
     }
 
     /**

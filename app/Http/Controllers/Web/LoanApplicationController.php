@@ -116,7 +116,7 @@ class LoanApplicationController extends Controller
         $activeTenant = $this->tenantContext->get() ?? $tenant;
 
         $model = LoanApplication::query()
-            ->with(['applicant', 'creditProduct', 'documents.verifier', 'disbursement.processor', 'workflowLogs'])
+            ->with(['applicant', 'creditProduct', 'documents.verifier', 'disbursement.processor', 'payments', 'workflowLogs'])
             ->findOrFail($application);
 
         return view('applications.show', [
@@ -137,6 +137,14 @@ class LoanApplicationController extends Controller
         $activeTenant = $this->tenantContext->get() ?? $tenant;
         $model = LoanApplication::query()->findOrFail($application);
         $toStatus = LoanStatus::from($request->validated('to_status'));
+
+        if (
+            in_array($toStatus, [LoanStatus::APPROVED, LoanStatus::REJECTED], true)
+            && $request->user()
+            && ! $request->user()->canApproveOrDisburse()
+        ) {
+            abort(403, 'Solo supervisores o administradores pueden aprobar o rechazar solicitudes.');
+        }
 
         $this->workflow->transition(
             $model,
@@ -188,5 +196,81 @@ class LoanApplicationController extends Controller
         return redirect()
             ->route('tenant.applications.show', [$activeTenant, $model->id])
             ->with('success', "Desembolso ejecutado ({$disbursement->transaction_reference}).");
+    }
+
+    public function update(Request $request, Tenant $tenant, int $application): RedirectResponse
+    {
+        $activeTenant = $this->tenantContext->get() ?? $tenant;
+        $model = LoanApplication::query()->with('creditProduct')->findOrFail($application);
+
+        if ($model->status->isTerminal()) {
+            return redirect()
+                ->route('tenant.applications.show', [$activeTenant, $model->id])
+                ->withErrors(['status' => 'No se puede editar una solicitud en estado terminal.']);
+        }
+
+        $product = $model->creditProduct;
+        $validated = $request->validate([
+            'requested_amount' => ['required', 'numeric', 'min:'.($product?->min_amount ?? 1), 'max:'.($product?->max_amount ?? 100000)],
+            'term_months' => ['required', 'integer', 'min:'.($product?->min_term_months ?? 1), 'max:'.($product?->max_term_months ?? 120)],
+            'purpose' => ['required', 'string', 'max:255'],
+        ]);
+
+        $monthlyPayment = app(LoanCalculator::class)->calculateMonthlyPayment(
+            (float) $validated['requested_amount'],
+            (float) $model->interest_rate,
+            (int) $validated['term_months'],
+        );
+
+        $model->update([
+            ...$validated,
+            'estimated_monthly_payment' => $monthlyPayment,
+        ]);
+
+        $this->workflow->forgetMetricsCache($activeTenant->id);
+
+        return redirect()
+            ->route('tenant.applications.show', [$activeTenant, $model->id])
+            ->with('success', "Solicitud {$model->reference_code} actualizada correctamente.");
+    }
+
+    public function destroy(Tenant $tenant, int $application): RedirectResponse
+    {
+        $activeTenant = $this->tenantContext->get() ?? $tenant;
+        $model = LoanApplication::query()->findOrFail($application);
+
+        if ($model->status === LoanStatus::DISBURSED) {
+            return redirect()
+                ->route('tenant.applications.show', [$activeTenant, $model->id])
+                ->withErrors(['status' => 'No se puede eliminar una solicitud que ya fue desembolsada.']);
+        }
+
+        $ref = $model->reference_code;
+        $model->delete();
+        $this->workflow->forgetMetricsCache($activeTenant->id);
+
+        return redirect()
+            ->route('tenant.dashboard', $activeTenant)
+            ->with('success', "Solicitud {$ref} eliminada correctamente.");
+    }
+
+    public function recordPayment(Request $request, Tenant $tenant, int $application): RedirectResponse
+    {
+        $activeTenant = $this->tenantContext->get() ?? $tenant;
+        $model = LoanApplication::query()->findOrFail($application);
+
+        $validated = $request->validate([
+            'payment_method' => ['nullable', 'string', 'in:transferencia,tarjeta,debito_automatico,efectivo'],
+        ]);
+
+        $payment = $this->workflow->recordInstallmentPayment(
+            $model,
+            $validated['payment_method'] ?? 'transferencia',
+            $request->user(),
+        );
+
+        return redirect()
+            ->route('tenant.applications.show', [$activeTenant, $model->id])
+            ->with('success', "Pago de cuota #{$payment->installment_number} registrado ({$payment->reference_code}).");
     }
 }

@@ -26,7 +26,7 @@ class MetricsAndObservabilityTest extends TestCase
     {
         $tenant = Tenant::where('slug', 'fintech-rayo')->firstOrFail();
 
-        $initial = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $initial = $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/metrics')
             ->assertOk()
             ->assertHeader('X-Response-Time-Ms')
@@ -40,7 +40,7 @@ class MetricsAndObservabilityTest extends TestCase
         $applicant = Applicant::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
         $product = CreditProduct::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('code', 'RAYO-EXP')->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson('/api/v1/applications', [
                 'applicant_id' => $applicant->id,
                 'credit_product_id' => $product->id,
@@ -50,7 +50,7 @@ class MetricsAndObservabilityTest extends TestCase
             ])
             ->assertCreated();
 
-        $updated = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $updated = $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/metrics')
             ->assertOk();
 
@@ -73,7 +73,7 @@ class MetricsAndObservabilityTest extends TestCase
         $tenant = Tenant::where('slug', 'fintech-rayo')->firstOrFail();
         $app = LoanApplication::withoutGlobalScopes()->where('tenant_id', $tenant->id)->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->getJson("/api/v1/applications/{$app->id}")
             ->assertOk()
             ->assertJsonStructure(['data' => ['workflow_logs']]);

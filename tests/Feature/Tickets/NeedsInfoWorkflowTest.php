@@ -27,7 +27,7 @@ class NeedsInfoWorkflowTest extends TestCase
             ->where('status', LoanStatus::UNDER_REVIEW->value)
             ->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::NEEDS_INFO->value,
                 'comment' => 'Falta extracto bancario legible',
@@ -36,7 +36,7 @@ class NeedsInfoWorkflowTest extends TestCase
             ->assertJsonPath('data.status', LoanStatus::NEEDS_INFO->value);
 
         // Cannot jump from needs_info directly to approved
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::APPROVED->value,
             ])
@@ -50,7 +50,7 @@ class NeedsInfoWorkflowTest extends TestCase
             ->assertDontSee('value="approved"', false);
 
         // Return to under_review
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::UNDER_REVIEW->value,
                 'comment' => 'Documento subsanado',
@@ -67,7 +67,7 @@ class NeedsInfoWorkflowTest extends TestCase
             ->where('status', LoanStatus::PENDING_APPROVAL->value)
             ->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::NEEDS_INFO->value,
                 'comment' => 'Comité solicita soporte adicional',
@@ -75,7 +75,7 @@ class NeedsInfoWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', LoanStatus::NEEDS_INFO->value);
 
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$application->id}/transition", [
                 'to_status' => LoanStatus::CANCELLED->value,
                 'comment' => 'Cliente desistió',

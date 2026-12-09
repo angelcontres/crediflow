@@ -22,9 +22,8 @@ class WebMvcTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Fintech Rayo')
-            ->assertSee('Cooperativa Andes')
-            ->assertSee('MicroFinanzas Sol');
+            ->assertSee('CrediFlow')
+            ->assertSee('Comenzar Gratis');
 
         $this->get('/t/fintech-rayo')
             ->assertOk()

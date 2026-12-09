@@ -1,20 +1,37 @@
-# 08 — Diseño UI/UX (Panel Web MVC en Blade)
+# 08 — Diseño UI/UX (Landing Ryoku + Portal Autoservicio + Workspace Sidebar)
 
-## 1. Principios de Diseño
+## 1. Arquitectura Visual Dual
 
-1. **Identidad White-Label Multi-Tenant:** el layout base (`resources/views/layouts/app.blade.php`) adapta dinámicamente el borde superior, el avatar del logotipo (`CF`), la barra de progreso de scoring y los botones primarios al `primary_color` del tenant activo, reduciendo el riesgo de operar por error en otra entidad.
-2. **Transparencia de Flujo y Latencia:** tanto la etapa actual como las transiciones válidas se presentan de forma explícita; el footer muestra en tiempo real la latencia de renderizado backend en milisegundos.
-3. **Cero Latencia de Compilación en Desarrollo:** se utiliza Tailwind CSS vía CDN para mantener un flujo instantáneo al levantar `php artisan serve` sin requerir procesos Node/Vite paralelos.
+El layout principal ([resources/views/layouts/app.blade.php](../resources/views/layouts/app.blade.php)) implementa dos modos visuales optimizados según el contexto:
+
+1. **Modo Público / Comercial (`/`, `/solicitar`, `/seguimiento`, `/login`, `/register`):**
+   - Estética oscura industrial inspirada en **Ryoku.dev** con micro-animaciones estilo cyber-HUD (`#050609`, grilla en perspectiva, partículas interactivas en `<canvas>`, aura de cursor, selector de 4 temas *Jade / Sakura / Cyber / Shogun*, Bento Grid, Showcase Dual, Simulador radial SVG y FAQ interactivo).
+   - Header flotante con navegación directa a **Solicitar Crédito**, **Consultar Estado**, **Simulador**, **Iniciar Sesión** y **Crear Cuenta**.
+   - Respeta estrictamente `prefers-reduced-motion`.
+2. **Modo Portal del Cliente Autenticado (`/mi-cuenta` — Sin Tenant):**
+   - Sidebar oscuro dedicado con navegación por apartados sin recarga: **Bienvenida** (tarjeta *Aurora Glass* con saludo dinámico y medidor radial de Score), **Mis Créditos y Pagos** (cronograma cuota por cuota con fechas/estados, comprobante de desembolso, KYC y bitácora) y **Mi Perfil y Cédula** (apartado independiente).
+   - Modal de solicitud rápida pre-llenado con los datos de la cuenta del cliente.
+3. **Modo Workspace Operativo (`/t/{tenant}/*`):**
+   - **Sidebar oscuro fijo (`268px`, colapsable en móvil)** con identidad *White-Label* sincronizada al `primary_color` del tenant activo, selector de entidad, secciones agrupadas (**Operación**, **Configuración**, **Accesos**), perfil de usuario con badge de rol RBAC y buscador rápido (`Ctrl+K`).
+   - Área de contenido clara (`#f4f6f9`) con barra superior minimalista de contexto y latencia en tiempo real.
+4. **Notificaciones Toast Flotantes Globales:**
+   - Presentes en todo el sistema (`layouts/app.blade.php` y `client/dashboard.blade.php`) con entrada animada, barra de auto-cierre y soporte para éxito/error.
 
 ---
 
-## 2. Sistema de Identidad por Tenant
+## 2. Módulos Web y Control RBAC en Interfaz
 
-| Entidad | Color Primario | Uso en UI |
+| Módulo | Ruta | Visibilidad / Acciones por Rol |
 |---|---|---|
-| **Fintech Rayo** | `#2563eb` (Azul) | Barra superior, botón `+ Nueva Solicitud`, puntos de bitácora |
-| **Cooperativa Andes** | `#0f766e` (Verde Teal) | Barra superior, botón `+ Nueva Solicitud`, puntos de bitácora |
-| **MicroFinanzas Sol** | `#d97706` (Ámbar) | Barra superior, botón `+ Nueva Solicitud`, puntos de bitácora |
+| **Landing Comercial** | `/` | Público (no expone entidades internas a invitados) |
+| **Solicitud Pública** | `/solicitar` | Público — cotizador en vivo, selección de entidad/producto, evaluación inmediata |
+| **Seguimiento Público** | `/seguimiento` | Público — consulta segura por código `CF-...` + cédula |
+| **Portal Cliente** | `/mi-cuenta` | Exclusivo usuarios autenticados (`client` sin tenant o cualquier usuario) — Bienvenida, Pagos y Perfil |
+| **Panel y Cartera** | `/t/{tenant}` | Todos los roles del tenant |
+| **Clientes (CRUD)** | `/t/{tenant}/applicants` | Crear/editar: todos · Eliminar: `supervisor`, `admin` |
+| **Productos (CRUD)** | `/t/{tenant}/products` | Ver: todos · Crear/editar/eliminar: `admin` |
+| **Equipo y Roles (CRUD)** | `/t/{tenant}/users` | Exclusivo `admin` (oculto en Sidebar y protegido con `403`) |
+| **Expediente de Crédito** | `/t/{tenant}/applications/{id}` | Editar/KYC/Scoring: todos · Aprobar/Rechazar/Desembolsar/Eliminar: `supervisor`, `admin` |
 
 ---
 
@@ -24,27 +41,10 @@ Definida directamente en `LoanStatus::badgeClasses()`, `RiskTier::badgeClasses()
 
 | Dominio | Valor | Paleta Tailwind | Significado Visual |
 |---|---|---|---|
-| **LoanStatus** | `submitted` | `slate` | Recién ingresada, en espera |
-| | `scoring` | `indigo` | En cálculo automático |
-| | `under_review` | `sky` | Revisión activa por analista |
-| | `needs_info` | `amber` | Atención requerida / subsanación |
+| **LoanStatus** | `submitted` / `scoring` | `slate` / `indigo` | Recibida / En cálculo automático |
+| | `under_review` / `needs_info` | `sky` / `amber` | Revisión analista / Subsanación |
 | | `pending_approval` | `purple` | Escalamiento a comité |
-| | `approved` | `emerald` | Lista para desembolso |
-| | `disbursed` | `teal` | Liquidada exitosamente |
-| | `rejected` | `rose` | Denegada |
-| | `cancelled` | `zinc` | Cancelada (terminal neutra) |
+| | `approved` / `disbursed` | `emerald` / `teal` | Aprobada / Liquidada exitosamente |
+| | `rejected` / `cancelled` | `rose` / `zinc` | Denegada / Cancelada |
 | **RiskTier** | `low` / `medium` / `high` | `emerald` / `amber` / `rose` | Semáforo de riesgo crediticio |
 | **DocumentStatus** | `pending` / `verified` / `rejected` | `slate` / `emerald` / `rose` | Estado de verificación documental |
-
----
-
-## 4. Arquitectura de Layout y Responsividad
-
-- **Contenedor:** `max-w-7xl mx-auto` con padding adaptable (`px-4 sm:px-6 lg:px-8`).
-- **Grids adaptables:**
-  - **Portal (`/`):** `grid-cols-1 md:grid-cols-3` para las tarjetas de entidades.
-  - **KPIs del Dashboard (`/t/{tenant}`):** `grid-cols-2 lg:grid-cols-4` + tabla con `overflow-x-auto` para dispositivos móviles.
-  - **Detalle del Crédito (`/t/{tenant}/applications/{id}`):** `grid-cols-1 lg:grid-cols-3` (2 columnas para ficha financiera, scoring, documentos y acciones; 1 columna lateral fija para la bitácora cronológica de auditoría).
-- **Heurísticas de Usabilidad aplicadas:**
-  - *Prevención de errores:* solo se renderizan botones para `allowedTransitions()`, el formulario de desembolso solo aparece cuando `status === approved`, y la vista `create` alterna entre solicitante existente y registro rápido sin recargar la página.
-  - *Visibilidad del estado del sistema:* alertas `session('success')` y bloque `$errors->any()` en la parte superior del `<main>`, más badge de latencia en el footer.

@@ -34,7 +34,7 @@ class CreditProductCatalogTest extends TestCase
             'is_active' => false,
         ]);
 
-        $response = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $response = $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/products');
 
         $response->assertOk();

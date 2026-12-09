@@ -30,7 +30,8 @@ class TenantIsolationHardeningTest extends TestCase
             'settings' => [],
         ]);
 
-        $this->withHeaders(['X-Tenant' => 'tenant-inactivo'])
+        $this->actingAsTenant('fintech-rayo')
+            ->withHeaders(['X-Tenant' => 'tenant-inactivo'])
             ->getJson('/api/v1/applications')
             ->assertNotFound();
 
@@ -45,17 +46,17 @@ class TenantIsolationHardeningTest extends TestCase
             ->where('tenant_id', $rayo->id)
             ->firstOrFail();
 
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->postJson("/api/v1/applications/{$rayoApp->id}/transition", [
                 'to_status' => LoanStatus::CANCELLED->value,
             ])
             ->assertNotFound();
 
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->postJson("/api/v1/applications/{$rayoApp->id}/evaluate")
             ->assertNotFound();
 
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->postJson("/api/v1/applications/{$rayoApp->id}/disburse", [
                 'channel' => 'ach',
                 'destination_account' => '123456',
@@ -65,14 +66,14 @@ class TenantIsolationHardeningTest extends TestCase
 
     public function test_tenant_context_is_cleared_after_request_and_does_not_leak_between_requests(): void
     {
-        $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $this->actingAsTenant('fintech-rayo')
             ->getJson('/api/v1/metrics')
             ->assertOk()
             ->assertJsonPath('tenant.slug', 'fintech-rayo');
 
         $this->assertNull(app(TenantContext::class)->get());
 
-        $this->withHeaders(['X-Tenant' => 'cooperativa-andes'])
+        $this->actingAsTenant('cooperativa-andes')
             ->getJson('/api/v1/metrics')
             ->assertOk()
             ->assertJsonPath('tenant.slug', 'cooperativa-andes');

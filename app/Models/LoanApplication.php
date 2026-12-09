@@ -76,6 +76,11 @@ class LoanApplication extends Model
         return $this->hasOne(Disbursement::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(LoanPayment::class)->orderBy('installment_number');
+    }
+
     public function workflowLogs(): MorphMany
     {
         return $this->morphMany(WorkflowLog::class, 'loggable')->latest('created_at')->latest('id');

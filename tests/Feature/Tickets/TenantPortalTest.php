@@ -17,7 +17,7 @@ class TenantPortalTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_portal_renders_all_active_tenants_and_hides_inactive_ones(): void
+    public function test_commercial_landing_renders_cleanly_without_exposing_internal_tenants(): void
     {
         Tenant::create([
             'name' => 'Entidad Inactiva',
@@ -29,12 +29,12 @@ class TenantPortalTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('Fintech Rayo')
-            ->assertSee('/t/fintech-rayo')
-            ->assertSee('Cooperativa Andes')
-            ->assertSee('/t/cooperativa-andes')
-            ->assertSee('MicroFinanzas Sol')
-            ->assertSee('/t/microfinanzas-sol')
+            ->assertSee('CrediFlow')
+            ->assertSee('Comenzar Gratis')
+            ->assertSee('Iniciar Sesión')
+            ->assertDontSee('Fintech Rayo')
+            ->assertDontSee('Cooperativa Andes')
+            ->assertDontSee('MicroFinanzas Sol')
             ->assertDontSee('Entidad Inactiva');
     }
 

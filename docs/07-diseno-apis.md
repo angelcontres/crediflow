@@ -4,68 +4,45 @@
 
 - **Base URL:** `http://127.0.0.1:8000/api/v1`
 - **Formato:** `application/json` (enviar `Accept: application/json`).
-- **Identificación de Tenant:** header obligatorio **`X-Tenant: <slug>`** (alternativamente `?tenant=<slug>`) en todas las rutas protegidas por el middleware `tenant`.
+- **Autenticación Stateless (Capa 1):** Laravel Sanctum con header obligatorio **`Authorization: Bearer <token>`** en todas las rutas protegidas. Sin token válido devuelve **`401 Unauthorized`**.
+- **Identificación de Tenant (Capa 2):** `ResolveTenant` extrae automáticamente el `tenant_id` del usuario autenticado (o valida el header opcional `X-Tenant: <slug>`). Si un usuario autenticado intenta acceder a otro tenant, devuelve **`403 Forbidden`**.
+- **Control de Acceso RBAC (Capa 3):** middleware `role:...` (`EnsureUserHasRole`) valida el rol (`analyst`, `supervisor`, `admin`) y devuelve **`403 Forbidden`** si el usuario no tiene permiso.
 - **Instrumentación de Latencia:** toda respuesta incluye el header **`X-Response-Time-Ms`** calculado por `MeasureLatency`.
 
 ### Códigos de Error Estándar
-- **`404 Not Found`** (tenant faltante, inactivo o recurso perteneciente a otro tenant):
-```json
-{
-  "message": "Tenant no encontrado o inactivo. Envíe el header X-Tenant válido."
-}
-```
-- **`422 Unprocessable Entity`** (validación `FormRequest`, transición de estado inválida, documento rechazado al aprobar o doble desembolso):
-```json
-{
-  "message": "Transición inválida de Revisión Documental (under_review) a Desembolsada (disbursed).",
-  "errors": {
-    "status": [
-      "Transición inválida de Revisión Documental (under_review) a Desembolsada (disbursed)."
-    ]
-  }
-}
-```
+- **`401 Unauthorized`:** Token ausente, expirado o credenciales inválidas.
+- **`403 Forbidden`:** Intento de acceso cross-tenant o rol insuficiente (RBAC).
+- **`404 Not Found`:** Tenant inactivo/inexistente o recurso fuera del tenant activo.
+- **`422 Unprocessable Entity`:** Validación `FormRequest`, transición inválida, documento rechazado al aprobar o doble desembolso.
 
 ---
 
-## 2. Catálogo de Endpoints (12 Rutas)
+## 2. Catálogo de Endpoints
 
-### Públicos (Sin `X-Tenant`)
+### Públicos (Sin Token)
 | Método | Ruta | Controlador | Descripción |
 |---|---|---|---|
-| `GET` | `/api/v1/health` | `HealthController@health` | Verifica estado de la app y ejecuta `SELECT 1` midiendo `latency_ms` en PostgreSQL |
+| `GET` | `/api/v1/health` | `HealthController@health` | Verifica estado de la app y latencia de PostgreSQL |
 | `GET` | `/api/v1/tenants` | `HealthController@tenants` | Lista las entidades financieras activas |
+| `POST` | `/api/v1/auth/login` | `AuthController@login` | Autentica y emite token Bearer Sanctum |
+| `POST` | `/api/v1/auth/register` | `AuthController@register` | Registra usuario en un tenant activo y emite token Bearer (`201`) |
 
-#### Ejemplo `GET /api/v1/health`
-```json
-{
-  "status": "healthy",
-  "app": "CrediFlow",
-  "database": {
-    "connection": "pgsql",
-    "status": "ok",
-    "latency_ms": 38.24
-  },
-  "timestamp": "2026-12-04T10:55:24+00:00"
-}
-```
-
----
-
-### Aislados por Tenant (Requieren `X-Tenant`)
-
-| Método | Ruta | Controlador | Descripción |
+### Protegidos (`auth:sanctum` + `tenant` + `role`)
+| Método | Ruta | Rol Mínimo | Descripción |
 |---|---|---|---|
-| `GET` | `/api/v1/products` | `CreditProductController@index` | Lista productos crediticios activos del tenant |
-| `GET` | `/api/v1/applicants` | `ApplicantController@index` | Lista paginada (20) de solicitantes del tenant |
-| `POST` | `/api/v1/applicants` | `ApplicantController@store` | Registra un solicitante (`201`) |
-| `GET` | `/api/v1/metrics` | `LoanApplicationController@metrics` | KPIs del tenant cacheados por 30s |
-| `GET` | `/api/v1/applications` | `LoanApplicationController@index` | Lista paginada (15) con filtro opcional `?status=` |
-| `POST` | `/api/v1/applications` | `LoanApplicationController@store` | Crea solicitud + 3 documentos + log + encola scoring (`201`) |
-| `GET` | `/api/v1/applications/{application}` | `LoanApplicationController@show` | Detalle completo con solicitante, documentos, desembolso y bitácora |
-| `POST` | `/api/v1/applications/{application}/evaluate` | `LoanApplicationController@evaluate` | Ejecuta `EvaluateLoanRiskJob::dispatchSync` |
-| `POST` | `/api/v1/applications/{application}/transition` | `LoanApplicationController@transition` | Cambia estado validando `LoanStatus::canTransitionTo` |
-| `POST` | `/api/v1/applications/{application}/disburse` | `LoanApplicationController@disburse` | Ejecuta desembolso único y atómico (`201`) |
+| `GET` | `/api/v1/auth/me` | Todos | Usuario autenticado y tenant activo |
+| `POST` | `/api/v1/auth/logout` | Todos | Revoca el token Bearer actual |
+| `GET/POST/PUT/DELETE` | `/api/v1/users[/{id}]` | `admin` | CRUD completo de equipo y roles |
+| `GET` | `/api/v1/products[/{id}]` | Todos | Consulta catálogo de productos |
+| `POST/PUT/DELETE` | `/api/v1/products[/{id}]` | `admin` | Gestión de productos de crédito |
+| `GET/POST/PUT` | `/api/v1/applicants[/{id}]` | Todos | Consulta, registro y edición de clientes |
+| `DELETE` | `/api/v1/applicants/{id}` | `supervisor, admin` | Eliminación lógica (SoftDelete) de clientes |
+| `GET` | `/api/v1/metrics` | Todos | KPIs del tenant cacheados por 30s |
+| `GET/POST/PUT` | `/api/v1/applications[/{id}]` | Todos | CRUD de solicitudes (edición en estados no terminales) |
+| `DELETE` | `/api/v1/applications/{id}` | `supervisor, admin` | SoftDelete de solicitud no desembolsada |
+| `POST` | `/api/v1/applications/{id}/evaluate` | Todos | Ejecuta `EvaluateLoanRiskJob::dispatchSync` |
+| `POST/PUT` | `/api/v1/applications/{id}/transition` | Todos (`supervisor, admin` para aprobar/rechazar) | Cambia estado validando `LoanStatus::canTransitionTo` |
+| `POST` | `/api/v1/applications/{id}/disburse` | `supervisor, admin` | Ejecuta desembolso único y atómico (`201`) |
 
 ---
 

@@ -97,7 +97,7 @@ class RiskScoringTest extends TestCase
             'purpose' => 'Idempotency test',
         ]);
 
-        $first = $this->withHeaders(['X-Tenant' => 'fintech-rayo'])
+        $first = $this->actingAsTenant('fintech-rayo')
             ->postJson("/api/v1/applications/{$app->id}/evaluate")
             ->assertOk();
 

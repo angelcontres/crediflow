@@ -1,32 +1,51 @@
 # CrediFlow — Motor Multi-Tenant de Microcréditos en Laravel
 
-Backend integral multi-tenant desarrollado en **Laravel 13 (PHP 8.4)** con **PostgreSQL 16 (Docker)** para procesar el ciclo completo de originación, scoring de riesgo, revisión documental y desembolso de microcréditos, exponiendo tanto una **API REST** (`/api/v1/*`) como un **Panel MVC en Blade** (`/t/{tenant}`).
+Backend integral multi-tenant desarrollado en **Laravel 13 (PHP 8.4)** con **PostgreSQL 16 (Docker)** para procesar el ciclo completo de originación, scoring de riesgo, revisión documental y desembolso atómico de microcréditos. Incluye:
+- **Landing Comercial Animada** (`/`) con estética Ryoku/Cyber-HUD, selector de 4 temas, showcase dual, simulador radial SVG y FAQ interactivo.
+- **Portal del Cliente Autenticado Sin Tenant** (`/mi-cuenta`) con pantalla de bienvenida *Aurora Glass*, Sidebar propio por apartados (*Bienvenida*, *Mis Créditos y Pagos*, *Mi Perfil y Cédula*), cronograma de cuotas y solicitud en 1 clic.
+- **Portal Público de Autoservicio** (`/solicitar` y `/seguimiento`) para solicitar microcréditos y consultar historial/estado sin cuenta.
+- **Panel Operativo MVC con Sidebar** (`/t/{tenant}`) con CRUD completo de **Solicitudes, Clientes, Productos de Crédito y Equipo/Usuarios** + notificaciones Toast flotantes.
+- **API REST Stateless (`/api/v1/*`)** protegida por cadena de middlewares **Laravel Sanctum (`auth:sanctum`) → Aislamiento Multi-Tenant (`tenant`) → Control de Acceso por Roles (`role`)**.
 
 ---
 
 ## Arquitectura Destacada
 
-- **Multi-Tenancy (Single-Database + Aislamiento Estricto):**
-  - Resolución automática mediante `ResolveTenant` middleware (prefijo web `/t/{tenant}` o header `X-Tenant` en API).
-  - Contenedor por petición `TenantContext` + Global Scope (`TenantScope`) + trait `BelongsToTenant` que filtra y asigna `tenant_id` automáticamente en Eloquent.
+- **Seguridad en 3 Capas (Stateless + Multi-Tenant + RBAC):**
+  - **Capa 1 (`auth:sanctum`):** Tokens Bearer emitidos en `/api/v1/auth/login` y `/api/v1/auth/register`, con rechazo automático `401 Unauthorized`.
+  - **Capa 2 (`ResolveTenant` + `TenantContext` + `TenantScope`):** Aislamiento estricto por `tenant_id` en base de datos compartida; resuelve el tenant desde el token autenticado o ruta `/t/{tenant}` y rechaza intentos cruzados con `403 Forbidden`.
+  - **Capa 3 (`EnsureUserHasRole` — alias `role`):** Control de acceso basado en roles (`client`, `analyst`, `supervisor`, `admin`) con emisión de `403 Forbidden` en API y Web.
 - **Migraciones y Eloquent ORM:**
-  - 8 migraciones de dominio con claves foráneas, `SoftDeletes`, índices compuestos `(tenant_id, status, created_at)`, restricción única anti-doble desembolso (`loan_application_id` único en `disbursements`) y tabla polimórfica `workflow_logs` (`morphs('loggable')`).
+  - **13 migraciones** (incluyendo `personal_access_tokens` de Sanctum y `document_number` en `users` para clientes sin tenant) con llaves foráneas, `SoftDeletes`, índices compuestos `(tenant_id, status, created_at)`, restricción única anti-doble desembolso (`loan_application_id` único en `disbursements`) y tabla polimórfica `workflow_logs`.
   - Máquina de estados tipada con **PHP 8.4 Enums** (`LoanStatus`, `RiskTier`, `DocumentStatus`, `UserRole`).
-- **Control de Latencia al Levantar y en Ejecución:**
-  - **PHP 8.4 nativo** en Windows + solo PostgreSQL en Docker (evita latencia de volúmenes montados).
-  - **Laravel Queues** (`EvaluateLoanRiskJob`) para ejecutar el cálculo de scoring fuera del hilo HTTP cuando se opera de forma asíncrona.
-  - **Eager Loading** (`with(...)`), índices compuestos por tenant, caché de resolución de tenants (`300s`) y métricas (`30s`), y middleware `MeasureLatency` (`X-Response-Time-Ms`).
+- **Control de Latencia y Procesamiento Asíncrono:**
+  - **PHP 8.4 nativo** + PostgreSQL 16 en Docker.
+  - **Laravel Queues** (`EvaluateLoanRiskJob`) para scoring fuera del hilo HTTP.
+  - **Eager Loading**, caché de resolución de tenants (`300s`) y métricas (`30s`), y middleware `MeasureLatency` (`X-Response-Time-Ms`).
 
 ---
 
 ## Requisitos y Puesta en Marcha
 
+### Opción 1 — Todo en 1 Solo Comando (Docker Compose)
+Levanta **PostgreSQL 16 + App Laravel (`:8000`) + Queue Worker**, aplica automáticamente las **15 migraciones** y carga los **datos demo** sin pasos manuales:
+
+```powershell
+docker compose up -d --build
+```
+
+Abre `http://localhost:8000` (o `http://localhost:8000/api/docs`). Para correr las pruebas dentro del contenedor:
+```powershell
+docker compose exec app php artisan test
+```
+
+### Opción 2 — PHP Nativo + PostgreSQL en Docker
 1. **Levantar PostgreSQL 16 en Docker (puerto 5434):**
    ```powershell
-   docker compose up -d
+   docker compose up -d postgres
    ```
 
-2. **Ejecutar migraciones y seeders (3 entidades: `fintech-rayo`, `cooperativa-andes`, `microfinanzas-sol`):**
+2. **Ejecutar migraciones y seeders (3 entidades demo: `fintech-rayo`, `cooperativa-andes`, `microfinanzas-sol`):**
    ```powershell
    php artisan migrate:fresh --seed
    ```
@@ -37,7 +56,7 @@ Backend integral multi-tenant desarrollado en **Laravel 13 (PHP 8.4)** con **Pos
    php artisan queue:work
    ```
 
-4. **Ejecutar la suite de pruebas automatizadas:**
+4. **Ejecutar la suite completa de pruebas automatizadas:**
    ```powershell
    php artisan test
    ```
@@ -46,33 +65,36 @@ Backend integral multi-tenant desarrollado en **Laravel 13 (PHP 8.4)** con **Pos
 
 ## Endpoints Principales
 
-### Web MVC (Blade)
-- `GET /` — Selector de Tenants (entidades financieras)
-- `GET /t/{tenant}` — Dashboard de cartera, KPIs y filtros por etapa
-- `GET /t/{tenant}/applications/create` — Formulario de nueva solicitud
-- `GET /t/{tenant}/applications/{id}` — Expediente completo, scoring, documentos, transiciones y desembolso
+### Web Público, Cliente Personal y Autenticación
+- `GET /` — Landing comercial animada estilo Ryoku (con selector de tema, showcase dual, simulador y FAQ)
+- `GET /solicitar` & `POST /solicitar` — Formulario público de solicitud de microcrédito (genera expediente, KYC, scoring y código `CF-...`)
+- `GET /seguimiento` — Consulta pública de historial completo (`Cédula + Correo`) o rastreo rápido (`Código + Cédula`)
+- `GET/POST /login`, `GET/POST /register` (3 modos: *Soy Cliente sin tenant*, *Unirme a Entidad* o *Nueva Entidad*), `POST /logout`
+- `GET /mi-cuenta`, `POST /mi-cuenta/solicitar`, `PUT /mi-cuenta/perfil` — Portal autenticado del cliente (`tenant_id = null`, cuenta demo: `cliente@crediflow.test` / `password`)
 
-### API REST (`/api/v1`)
-Enviar siempre `-H "X-Tenant: <slug>"` (ej. `fintech-rayo`, `cooperativa-andes`, `microfinanzas-sol`).
+### Workspace Operativo con Sidebar (`/t/{tenant}`)
+- `GET /t/{tenant}` — Panel de cartera, KPIs y filtros por etapa
+- `GET /t/{tenant}/applications/create` — Nueva solicitud (cliente existente o nuevo)
+- `GET/PUT/DELETE /t/{tenant}/applications/{id}` — Expediente, edición, eliminación (`supervisor`/`admin`), scoring, KYC, transiciones y desembolso (`supervisor`/`admin`)
+- `GET/POST/PUT/DELETE /t/{tenant}/applicants` — CRUD completo de Clientes
+- `GET/POST/PUT/DELETE /t/{tenant}/products` — Catálogo y CRUD de Productos de Crédito (`admin` para mutaciones)
+- `GET/POST/PUT/DELETE /t/{tenant}/users` — CRUD de Equipo y Roles (`admin`)
+- `GET /t/{tenant}/export` — Exportación CSV de cartera
 
+### API REST (`/api/v1`) — Stateless Bearer (Sanctum) + RBAC
 ```powershell
-# Healthcheck + latencia de PostgreSQL
+# 1. Healthcheck + latencia de PostgreSQL (público)
 curl -s http://127.0.0.1:8000/api/v1/health
 
-# Listar solicitudes de un tenant
-curl -s -H "Accept: application/json" -H "X-Tenant: fintech-rayo" http://127.0.0.1:8000/api/v1/applications
+# 2. Login para obtener Bearer token
+$res = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/auth/login `
+  -Headers @{ Accept = "application/json" } -ContentType "application/json" `
+  -Body '{"email":"admin@fintech-rayo.test","password":"password"}'
 
-# Métricas del tenant
-curl -s -H "Accept: application/json" -H "X-Tenant: fintech-rayo" http://127.0.0.1:8000/api/v1/metrics
-
-# Crear solicitud con evaluación inmediata
-curl -s -X POST http://127.0.0.1:8000/api/v1/applications `
-  -H "Accept: application/json" `
-  -H "Content-Type: application/json" `
-  -H "X-Tenant: fintech-rayo" `
-  -d '{"applicant_id":1,"credit_product_id":1,"requested_amount":450,"term_months":6,"purpose":"Inventario","evaluate_sync":true}'
+# 3. Consultar solicitudes (el tenant se resuelve automáticamente desde el token)
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/v1/applications `
+  -Headers @{ Accept = "application/json"; Authorization = "Bearer $($res.access_token)" }
 ```
-
 
 ---
 
