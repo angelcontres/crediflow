@@ -1,11 +1,18 @@
 <?php
 
+use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\LoanApplicationController;
 use App\Http\Controllers\Web\TenantPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [TenantPortalController::class, 'index'])->name('portal');
+
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::prefix('t/{tenant}')
     ->middleware('tenant')
