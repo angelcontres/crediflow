@@ -3,22 +3,22 @@ set -e
 
 cd /var/www/html
 
-if [ ! -f .env ] && [ -f .env.example ]; then
-    cp .env.example .env
+if [ -z "$APP_KEY" ]; then
+    echo "[CrediFlow] ERROR: APP_KEY is not set. Configure APP_KEY in .env before starting." >&2
+    exit 1
 fi
-
-if [ -z "$APP_KEY" ] && ! grep -q '^APP_KEY=base64:' .env 2>/dev/null; then
-    php artisan key:generate --force --no-interaction
-fi
-
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "[CrediFlow] Waiting for PostgreSQL at ${DB_HOST:-postgres}:${DB_PORT:-5432}..."
     until php -r '
         try {
-            $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST") ?: "postgres", getenv("DB_PORT") ?: "5432", getenv("DB_DATABASE") ?: "crediflow");
-            new PDO($dsn, getenv("DB_USERNAME") ?: "crediflow", getenv("DB_PASSWORD") ?: "crediflow_secret");
+            $dsn = sprintf(
+                "pgsql:host=%s;port=%s;dbname=%s",
+                getenv("DB_HOST") ?: "postgres",
+                getenv("DB_PORT") ?: "5432",
+                getenv("DB_DATABASE") ?: ""
+            );
+            new PDO($dsn, getenv("DB_USERNAME") ?: "", getenv("DB_PASSWORD") ?: "");
             exit(0);
         } catch (Throwable $e) {
             exit(1);

@@ -25,6 +25,59 @@ Backend integral multi-tenant desarrollado en **Laravel 13 (PHP 8.4)** con **Pos
 
 ---
 
+## Arquitectura Docker Endurecida (Producción / Validación Cruzada)
+
+```
+Host (Máquina Anfitriona)
+  │
+  │  HTTP :8000 (Único puerto expuesto)
+  ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│ Red Privada Docker: crediflow_net (driver: bridge)                  │
+│                                                                     │
+│  ┌──────────────────┐        ┌──────────────────────────────────┐   │
+│  │  app (Laravel)   │◄──────►│  postgres:16-alpine              │   │
+│  │  user: appuser   │  DNS   │  expose: 5432 (cerrado al host)  │   │
+│  │  port: 8000      │        │  vol: crediflow_pgdata           │   │
+│  └────────┬─────────┘        └──────────────────────────────────┘   │
+│           │                                                         │
+│           │ DNS              ┌──────────────────────────────────┐   │
+│           └─────────────────►│  redis:7-alpine                  │   │
+│                              │  expose: 6379 (cerrado al host)  │   │
+│  ┌──────────────────┐        │  vol: crediflow_redisdata        │   │
+│  │  worker (Queues) │◄──────►└──────────────────────────────────┘   │
+│  │  user: appuser   │  DNS                                          │
+│  └──────────────────┘                                               │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Despliegue en Máquina Limpia
+
+1. Clonar el repositorio y entrar al directorio:
+   ```powershell
+   git clone https://github.com/angelcontres/crediflow.git
+   cd crediflow
+   ```
+2. Crear `.env` a partir de `.env.example` y configurar `APP_KEY` y `POSTGRES_PASSWORD`/`DB_PASSWORD`:
+   ```powershell
+   copy .env.example .env
+   ```
+   *(Generar una `APP_KEY` válida de 32 bytes en base64 si está vacía, por ejemplo con `php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"` o `openssl rand -base64 32`.)*
+3. Construir y levantar la arquitectura completa:
+   ```powershell
+   docker compose up -d --build
+   ```
+4. Verificar estado saludable, usuario `non-root` y logs del worker:
+   ```powershell
+   docker compose ps
+   docker compose exec -T app sh -c "whoami && id"
+   docker compose exec -T worker sh -c "whoami && id"
+   docker compose logs -f worker
+   docker compose stats --no-stream
+   ```
+
+---
+
 ## Requisitos y Puesta en Marcha
 
 ### Opción 1 — Todo en 1 Solo Comando (Docker Compose)
